@@ -44,6 +44,14 @@ Heat comes from smashing things and from failed jobs. Each star sends two Warden
 
 Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quick and Deep Rewind, Gust Tank, Cool Head, Courier's Cut. You start with a first-level Aegis. Jobs pay bronze, silver or gold by how much time you leave. Fourteen marks reward things worth doing. Skimming past solid things pays a little and refills the gust. Lanterns and portals set your respawn point.
 
+## On foot and world mechanics
+
+- V lands you when you fly low and takes you off again. Walk, jump and run; relics lie on the ground, six per world, and can only be picked up on foot.
+- Slow Orbit: twelve gravity wells. Skim the rim to slingshot to a higher speed. The dark core ends the run.
+- Ember Spine: F breathes fire. Light all eighteen braziers for Dragonlight.
+
+Online play is not built: it needs a server.
+
 ## Contracts
 
 Every world has a chain of four named contracts, each harder than the last (a shorter clock) and paying more. The beam stone hands out the next one, then goes back to random jobs. The objective line and the compass point to it once the lantern is lit. Progress shows in the journal. Finishing a chain earns Contractor; finishing every chain earns Fixer.

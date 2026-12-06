@@ -21,7 +21,8 @@ import { Env } from "./env";
 import { Post } from "./post";
 import { Terrain, makeWater } from "./terrain";
 import { Ambient, Bursts } from "./fx";
-import { PLACES, PLACE_COUNT, STILL, dominant, groundHeight, weights } from "./places";
+import { PLACES, PLACE_COUNT, SEA, STILL, WORLD_R, dominant, groundHeight, weights } from "./places";
+import { Mech } from "./mech";
 import { Props, clock } from "./props";
 import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
@@ -152,6 +153,7 @@ const ui = new UI(
     begin: (cont, daily) => begin(cont, daily === true),
     share: () => share(),
     travelTo: (i) => travelTo(i),
+    walk: () => toggleWalk(),
     cam: () => cycleCam(),
     sound: () => {
       save.sound = !save.sound;
@@ -174,6 +176,7 @@ const ui = new UI(
     fire: (on) => {
       touchFire = on;
       if (on && (jobs.active === "stealth" || jobs.active === "defend")) jobs.fire(craft);
+      else if (on) breathe();
     },
     choose: (n) => choose(n),
   },
@@ -196,6 +199,8 @@ window.addEventListener("keydown", (e) => {
   } else if (e.code === "Escape") toggleJournal(false);
   else if (e.code === "KeyR") rewind();
   else if (e.code === "KeyF" && (jobs.active === "stealth" || jobs.active === "defend")) jobs.fire(craft);
+  else if (e.code === "KeyF") breathe();
+  else if (e.code === "KeyV") toggleWalk();
   else if (e.code === "KeyM") {
     save.sound = !save.sound;
     sound.setEnabled(save.sound);
@@ -459,6 +464,152 @@ function heal(n: number): void {
 }
 
 let lastKind = "";
+
+// ---------------------------------------------------------------- on foot, wells, braziers, relics
+const walker = { on: false, x: 0, y: 0, z: 0, vy: 0, yaw: 0, t: 0, grounded: true };
+const walkMesh = new THREE.Group();
+const legs: THREE.Group[] = [];
+{
+  const jacket = new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.7, flatShading: true });
+  const skin = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.6, flatShading: true });
+  const trim = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.8, 3, 6), jacket);
+  torso.position.y = 1.35;
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.3, 0), skin);
+  head.position.y = 2.1;
+  const scarf = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.5), trim);
+  scarf.position.set(0, 1.85, -0.7);
+  scarf.rotation.x = 0.3;
+  walkMesh.add(torso, head, scarf);
+  for (const x of [-0.18, 0.18]) {
+    const leg = new THREE.Group();
+    leg.position.set(x, 0.85, 0);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.85, 0.24), jacket);
+    m.position.y = -0.42;
+    leg.add(m);
+    walkMesh.add(leg);
+    legs.push(leg);
+  }
+  walkMesh.visible = false;
+  scene.add(walkMesh);
+}
+let wasJump = false;
+function walk(dt: number): void {
+  const f = save.invert ? -input.pitch : input.pitch;
+  walker.yaw -= input.steer * 2.4 * dt;
+  let v = f > 0.05 ? 13 : f < -0.05 ? -5 : 0;
+  if (input.slow && v > 0) v *= 1.7;
+  const nx = walker.x + Math.sin(walker.yaw) * v * dt;
+  const nz = walker.z + Math.cos(walker.yaw) * v * dt;
+  const gh = groundHeight(nx, nz);
+  const solid = props.collide(nx, gh + 1.6, nz, 2.0);
+  const steep = walker.grounded && gh - walker.y > 2.4;
+  if (gh > SEA + 0.3 && !(solid && solid.kind === 2) && Math.hypot(nx, nz) < WORLD_R - 800 && !steep) {
+    walker.x = nx;
+    walker.z = nz;
+  } else v = 0;
+  const jump = input.boost && !wasJump;
+  wasJump = input.boost;
+  if (jump && walker.grounded) {
+    walker.vy = 11;
+    walker.grounded = false;
+  }
+  walker.vy -= 32 * dt;
+  walker.y += walker.vy * dt;
+  const floor = Math.max(groundHeight(walker.x, walker.z), SEA + 0.2);
+  if (walker.y <= floor) {
+    walker.y = floor;
+    walker.vy = 0;
+    walker.grounded = true;
+  } else walker.grounded = false;
+  walker.t += dt * (Math.abs(v) / 5);
+  craft.place(walker.x, walker.y + 2.6, walker.z, walker.yaw, Math.abs(v) * 0.7);
+  craft.contact = { skim: true, water: false, ground: walker.y };
+  walkMesh.position.set(walker.x, walker.y, walker.z);
+  walkMesh.rotation.y = walker.yaw;
+  const sw = Math.sin(walker.t * 6) * (v === 0 ? 0 : 0.8);
+  legs[0].rotation.x = sw;
+  legs[1].rotation.x = -sw;
+  invulnT = Math.max(invulnT, 0.6);
+  if (events.active) events.cancel();
+}
+
+function toggleWalk(): void {
+  if (!playing || dead || warp.active || rewinding > 0 || jobs.active || game.talking) {
+    ui.toast("Not now", 1200);
+    return;
+  }
+  if (!walker.on) {
+    const gh = groundHeight(craft.pos.x, craft.pos.z);
+    if (craft.pos.y - gh > 70) {
+      ui.toast("Fly lower to land", 1600);
+      return;
+    }
+    if (gh < SEA + 0.4) {
+      ui.toast("No footing here", 1600);
+      return;
+    }
+    walker.on = true;
+    walker.x = craft.pos.x;
+    walker.z = craft.pos.z;
+    walker.y = gh;
+    walker.vy = 0;
+    walker.yaw = craft.yaw;
+    walker.grounded = true;
+    hazards.clear();
+    police.clear(true);
+    events.cancel();
+    trail.length = 0;
+    walkMesh.visible = true;
+    sound.chirp("happy");
+    ui.toast("On foot · V to take off", 2600);
+  } else {
+    walker.on = false;
+    walkMesh.visible = false;
+    craft.reset(walker.x, walker.y + 45, walker.z, walker.yaw);
+    settle();
+    trail.length = 0;
+    invulnT = 2;
+    rig.snap();
+    ui.toast("Airborne", 1400);
+  }
+}
+
+const mech = new Mech(bursts, {
+  sling() {
+    bump(2);
+    save.shine += comboMult();
+    save.stats.sling = (save.stats.sling ?? 0) + 1;
+    sound.chirp("happy");
+    ui.toast("Slingshot", 1200);
+  },
+  core(x, z) {
+    hurt("well", x, z);
+  },
+  brazier(n) {
+    bump(2);
+    save.shine += 3 * comboMult();
+    sound.chirp("happy");
+    sound.hit("win");
+    ui.toast(n >= 18 ? "Dragonlight · every brazier burns · +40 shine" : `Brazier · ${n} of 18`, 2200);
+    if (n >= 18) save.shine += 40;
+    store(save);
+  },
+  relic(n, place) {
+    bump(1);
+    save.shine += 6;
+    sound.chirp("happy");
+    ui.toast(n >= 6 ? `Every relic in ${names(place)} · +30 shine` : `Relic · ${n} of 6`, 2200);
+    if (n >= 6) save.shine += 30;
+    store(save);
+  },
+});
+scene.add(mech.group);
+
+function breathe(): void {
+  if (walker.on || dead || jobs.active || !playing) return;
+  if (mech.breathe(craft, save.deeds, dominant(w))) sound.chirp("alert");
+}
 function hurt(kind: string, fx = 0, fz = 0): void {
   if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
   if (level(save, "aegis") > 0 && aegis >= 1) {
@@ -526,7 +677,7 @@ let rewindCharge = 1;
 let rewinding = 0;
 let rewindFrom = 0;
 const REWIND_S = 1.2;
-const canRewind = (): boolean => playing && rewindCharge >= 1 && rewinding <= 0 && trail.length > 24 && !dims_travelling();
+const canRewind = (): boolean => playing && !walker.on && rewindCharge >= 1 && rewinding <= 0 && trail.length > 24 && !dims_travelling();
 function dims_travelling(): boolean {
   return warp.active;
 }
@@ -998,7 +1149,9 @@ function frameBody(now: number): void {
   }
   hurtLock = Math.max(0, hurtLock - dt);
   if (!paused && rewinding <= 0) {
-    craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
+    if (walker.on) walk(dt);
+    else craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
+    if (playing) mech.update(dt, craft, w, time, walker.on, save.deeds, pi);
     trailT += dt;
     if (playing && trailT >= 0.05) {
       trailT = 0;
@@ -1084,11 +1237,11 @@ function frameBody(now: number): void {
           g.portal.group.lookAt(craft.pos);
           g.portal.update(dt, time);
         }
-        if (gateCool <= 0 && !dead && Math.hypot(g.x - craft.pos.x, g.y - craft.pos.y, g.z - craft.pos.z) < 36) travel(portalDest(g.i));
+        if (gateCool <= 0 && !dead && !walker.on && Math.hypot(g.x - craft.pos.x, g.y - craft.pos.y, g.z - craft.pos.z) < 36) travel(portalDest(g.i));
       }
       for (const q of quests) {
         q.mesh.rotation.y += dt * 0.9;
-        if (gateCool <= 0 && !dead && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startQuest(q.i, q.jobs);
+        if (gateCool <= 0 && !dead && !walker.on && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startQuest(q.i, q.jobs);
       }
     }
   }
@@ -1163,7 +1316,9 @@ function frameBody(now: number): void {
   }
   invulnT = Math.max(0, invulnT - dt);
   alertT -= dt;
-  body.group.visible = invulnT <= 0 || Math.floor(time * 14) % 2 === 0;
+  body.group.visible = !walker.on && (invulnT <= 0 || Math.floor(time * 14) % 2 === 0);
+  body.scarf.visible = !walker.on;
+  shadow.visible = !walker.on;
   wick.update(dt, craft, time, nearD < 320 ? hazards.threat : null);
   if (dead && !ui.overShown) {
     deadT += dt;
@@ -1307,6 +1462,9 @@ function coach(dt: number): void {
   if (nearD < 210) return teach("solid", "Towers and buildings end the run. Steer around them. Trees and posts only break.", 7500);
   if (hazards.nearestAhead(craft) < 260) return teach("hazard", "Spikes, mines and light curtains end the run. Go around.", 7000);
   if (police.stars >= 1) return teach("warden", "Wardens chase when you smash things. Outrun them, or sit in a lit lantern's glow.", 7500);
+  if (!walker.on && w[7] > 0.55) return teach("dragon", "Press F to breathe fire. Fly at a brazier to light it.", 7500);
+  if (!walker.on && w[6] > 0.55) return teach("orbit", "Skim a gravity well's rim to slingshot. The dark core ends the run.", 7500);
+  if (!walker.on && sinceBegin > 50 && craft.pos.y - Math.max(craft.contact.ground, 0) < 40) return teach("walk", coarse ? "Fly low and tap Walk to land. Relics lie on the ground." : "Fly low and press V to land and walk. Relics lie on the ground.", 7500);
   if (!taught.has("boost") && sinceBegin > 14) return teach("boost", coarse ? "Hold Gust to burst forward." : "Hold Space to gust. Sparks refill it.");
   if (sinceBegin > 24) return teach("spark", `Fly through the glowing sparks. ${NEED[Math.min(dominant(w), 5)]} light the lantern.`);
   for (const q of quests) if (near2(q.x, q.z) < 520) return teach("stone", "The beam stone hands out jobs. Fly into it.", 7000);
@@ -1410,7 +1568,7 @@ function updateEnding(dt: number): void {
 requestAnimationFrame(frame);
 if (import.meta.env.DEV) {
   (window as unknown as { __dl: object }).__dl = {
-    perf,
+    perf, walker, mech,
     sound,
     craft, rig, keys, get game() { return game; }, get save() { return save; }, terrain, props, scene, ui, water, env,
     freeze: (v: boolean) => (freeze = v),

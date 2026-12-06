@@ -15,6 +15,9 @@ const st = (s: Save, k: string): number => s.stats[k] ?? 0;
 export const MARKS: Mark[] = [
   { id: "contractor", name: "Contractor", text: "Finish every contract in one world.", test: (s) => s.contracts.slice(0, STILL).some((c) => c >= 4) },
   { id: "fixer", name: "Fixer", text: "Finish every contract in every world.", test: (s) => s.contracts.slice(0, STILL).every((c) => c >= 4) },
+  { id: "dragonlight", name: "Dragonlight", text: "Light every brazier in the Ember Spine.", test: (s) => s.deeds.filter((d) => d.startsWith("b:")).length >= 18 },
+  { id: "relics", name: "Relic Hunter", text: "Find every relic on foot.", test: (s) => s.deeds.filter((d) => d.startsWith("r:")).length >= 6 * STILL },
+  { id: "slinger", name: "Slingshot", text: "Swing round ten gravity wells.", test: (s) => (s.stats.sling ?? 0) >= 10 },
   { id: "first", name: "First Light", text: "Light a lantern.", test: (s) => s.lit.slice(0, STILL).some(Boolean) },
   { id: "six", name: "Eight Flames", text: "Light all eight lanterns.", test: (s) => s.lit.slice(0, STILL).every(Boolean) },
   { id: "hand", name: "Odd Jobs", text: "Finish four different jobs.", test: (s) => s.sigils.filter((x) => JOBS.includes(x)).length >= 4 },

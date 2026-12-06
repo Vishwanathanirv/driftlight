@@ -25,6 +25,7 @@ export interface UIHandlers {
   buy(id: string): void;
   rewind(): void;
   fire(on: boolean): void;
+  walk(): void;
 }
 
 export interface Marker {
@@ -77,7 +78,7 @@ export class UI {
         <div class="combo" id="combo"><b></b><i></i></div><div class="tools"><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
         <div class="wanted" id="wanted"></div><div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><i></i></div><div class="rwm agm" id="agm"><b>Aegis</b><i></i></div>
-        <div class="touch"><button class="btn" id="b-rw">Rewind</button><button class="btn" id="b-fire">Fire</button><button class="btn" id="b-boost">Gust</button></div>
+        <div class="touch"><button class="btn" id="b-rw">Rewind</button><button class="btn" id="b-fire">Fire</button><button class="btn" id="b-boost">Gust</button><button class="btn" id="b-walk">Walk</button></div>
       </div>
       <div class="bars" id="bars"><i></i><i></i></div>
       <p class="caption" id="cap" aria-live="polite"></p>
@@ -135,6 +136,10 @@ export class UI {
     $("#b-rw").addEventListener("pointerdown", (e) => {
       e.stopPropagation();
       h.rewind();
+    });
+    $("#b-walk").addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      h.walk();
     });
     const bf = $("#b-fire");
     bf.addEventListener("pointerdown", (e) => {
@@ -466,7 +471,7 @@ export class UI {
     this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><button class="btn jshare" id="jsh">Share</button><h2>Journal</h2><div class="jmulti"><h3>Multiverse</h3>${PLACES.map((p, i) => {
       const open = i !== PLACE_COUNT - 1 || save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);
       return `<div class="wd" style="--ac:${p.accent}"><b>${p.name}</b><small>${VERSES[i].genre}</small>${open ? `<button class="btn" data-go="${i}">Travel</button>` : "<em>Sealed</em>"}</div>`;
-    }).join("")}</div><div class="sub">${found} found · ${save.lit.slice(0, STILL).filter(Boolean).length} of ${STILL} lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop jguide"><h3>Field guide</h3>${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
+    }).join("")}</div><div class="sub">${found} found · ${save.lit.slice(0, STILL).filter(Boolean).length} of ${STILL} lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done · ${save.deeds.filter((d) => d.startsWith("r:")).length} relics · ${save.deeds.filter((d) => d.startsWith("b:")).length} braziers</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop jguide"><h3>Field guide</h3>${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
       const l = level(save, u.id);
       const p = price(save, u.id);
       return `<div class="up"><b>${u.name}</b><small>${u.text} Now ${u.note[l]}${p !== null ? ", next " + u.note[l + 1] : ""}</small><span class="lv">${"●".repeat(l)}${"○".repeat(u.cost.length - l)}</span>${p === null ? '<em>Full</em>' : `<button class="btn" data-up="${u.id}" ${save.shine < p ? "disabled" : ""}>${p} shine</button>`}</div>`;

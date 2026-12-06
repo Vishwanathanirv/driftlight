@@ -54,6 +54,16 @@ export class Craft {
     if (m === "hover" || m === "sneak") this.speed = Math.min(this.speed, 70);
   }
 
+  /** Put the craft somewhere without flying it: the camera follows a walker through it. */
+  place(x: number, y: number, z: number, yaw: number, speed: number): void {
+    this.pos.set(x, y, z);
+    this.yaw = yaw;
+    this.pitch = 0;
+    this.roll = 0;
+    this.speed = speed;
+    this.updateFwd();
+  }
+
   /** Ground genres: a hover craft that holds a height over the land, with throttle, brake and drift. */
   private ground(dt: number, inp: Input): void {
     const sneak = this.mode === "sneak";

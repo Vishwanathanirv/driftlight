@@ -160,3 +160,27 @@ describe("contracts", () => {
     expect(s.contracts[2]).toBe(2);
   });
 });
+
+import { wellPos, brazierPos, relicPos, WELLS, BRAZIERS, RELICS } from "../src/mech";
+describe("world mechanics", () => {
+  it("places wells, braziers and relics inside their own worlds on dry ground", () => {
+    for (let k = 0; k < WELLS; k++) {
+      const p = wellPos(k);
+      expect(Math.hypot(p.x - PLACES[6].x, p.z - PLACES[6].z)).toBeLessThan(1800);
+      expect(p.y).toBeGreaterThan(gh(p.x, p.z) + 100);
+    }
+    for (let k = 0; k < BRAZIERS; k++) {
+      const p = brazierPos(k);
+      expect(Math.hypot(p.x - PLACES[7].x, p.z - PLACES[7].z)).toBeLessThan(1500);
+      expect(p.y).toBeGreaterThan(SEALEVEL);
+    }
+    for (let i = 0; i < STILL; i++) for (let k = 0; k < RELICS; k++) {
+      const r = relicPos(i, k);
+      expect(Math.hypot(r.x - PLACES[i].x, r.z - PLACES[i].z)).toBeLessThan(1300);
+    }
+  });
+  it("keeps deeds well formed", () => {
+    const s = clean({ deeds: ["b:3", "r:2:5", "x:1", 7, "b:3"] });
+    expect(s.deeds).toEqual(["b:3", "r:2:5"]);
+  });
+});
