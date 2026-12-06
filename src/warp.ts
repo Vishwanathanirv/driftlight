@@ -119,7 +119,7 @@ export class Warp {
     c.lineCap = "round";
     for (let ring = 0; ring < 5; ring++) {
       const r = R * (0.34 + ring * 0.16);
-      c.strokeStyle = ring % 2 ? "rgba(255,196,107,0.85)" : "rgba(255,150,40,0.9)";
+      c.strokeStyle = ring % 2 ? "rgba(190,230,255,0.9)" : "rgba(90,170,255,0.9)";
       c.lineWidth = 1.5 + (ring === 2 ? 2 : 0);
       c.setLineDash(ring % 2 ? [3, 11] : [26, 12, 4, 12]);
       c.lineDashOffset = rot * 800 * (ring % 2 ? 1 : -1);
@@ -128,10 +128,23 @@ export class Warp {
       c.stroke();
     }
     c.setLineDash([]);
+    // The doorway itself: a five-point star that opens and spins.
+    for (const [sc, lw, col] of [[1.0, 7, "rgba(255,255,255,0.95)"], [1.18, 2, "rgba(120,200,255,0.8)"], [0.62, 3, "rgba(190,230,255,0.7)"]] as [number, number, string][]) {
+      c.strokeStyle = col;
+      c.lineWidth = lw;
+      c.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + (i / 10) * TAU + rot * 0.9 * (sc < 1 ? -1 : 1);
+        const rr = R * 1.05 * sc * (i % 2 ? 0.42 : 1);
+        i ? c.lineTo(Math.cos(a) * rr, Math.sin(a) * rr) : c.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+      }
+      c.closePath();
+      c.stroke();
+    }
     for (let i = 0; i < 48; i++) {
       const a = (i / 48) * TAU - rot * 1.4;
       const big = i % 4 === 0;
-      c.strokeStyle = "rgba(255,200,120,0.9)";
+      c.strokeStyle = "rgba(200,235,255,0.9)";
       c.lineWidth = big ? 2.4 : 1.2;
       c.beginPath();
       c.moveTo(Math.cos(a) * R * 1.12, Math.sin(a) * R * 1.12);
@@ -140,7 +153,7 @@ export class Warp {
     }
     for (let i = 0; i < 12; i++) {
       const a = (i / 12) * TAU + rot;
-      c.strokeStyle = "rgba(255,170,60,0.4)";
+      c.strokeStyle = "rgba(120,190,255,0.4)";
       c.beginPath();
       c.moveTo(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3);
       c.lineTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9);
@@ -154,7 +167,7 @@ export class Warp {
       }
       const a = s.a + s.r * 3 * s.v;
       const r0 = R * (1.1 + s.r * 1.3);
-      c.strokeStyle = `rgba(255,${150 + Math.floor(s.r * 90)},60,${1 - s.r})`;
+      c.strokeStyle = `rgba(${140 + Math.floor(s.r * 100)},210,255,${1 - s.r})`;
       c.lineWidth = 1.5;
       c.beginPath();
       c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);

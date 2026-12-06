@@ -63,6 +63,35 @@ export class Hazards {
     for (const m of h.mats) m.dispose();
   }
 
+  /** A pulse: destroys the nearest mine or orbiting spike in front of the craft. Returns how many. */
+  shoot(c: Craft, reach = 300, cone = 0.93, max = 1): number {
+    let n = 0;
+    for (let k = 0; k < max; k++) {
+      let best = -1;
+      let bd = Infinity;
+      this.list.forEach((h, i) => {
+        if (h.kind !== "mine" && h.kind !== "orbit") return;
+        const dx = h.x - c.pos.x;
+        const dy = h.y - c.pos.y;
+        const dz = h.z - c.pos.z;
+        const d = Math.hypot(dx, dy, dz);
+        if (d > reach || d < 3) return;
+        if ((dx * c.fwd.x + dy * c.fwd.y + dz * c.fwd.z) / d < cone) return;
+        if (d < bd) {
+          bd = d;
+          best = i;
+        }
+      });
+      if (best < 0) break;
+      const h = this.list[best];
+      this.bursts.burst(h.x, h.y, h.z, 26, 26, new THREE.Color(0xffd08a));
+      this.drop(h);
+      this.list.splice(best, 1);
+      n++;
+    }
+    return n;
+  }
+
   /** Distance to the nearest hazard roughly in front of the craft, or Infinity. */
   nearestAhead(c: Craft): number {
     let best = Infinity;

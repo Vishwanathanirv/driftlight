@@ -23,6 +23,10 @@ export interface MechHooks {
   brazier(n: number): void;
   /** A relic was picked up: how many in this world, which world. */
   relic(n: number, place: number): void;
+  /** A destination was reached: how many in this world, which world. */
+  dest(n: number, place: number): void;
+  /** The Corps wingmen cleared something. */
+  corps(): void;
 }
 
 export const wellPos = (k: number): THREE.Vector3 => {
@@ -43,6 +47,16 @@ export const brazierPos = (k: number): THREE.Vector3 => {
   return new THREE.Vector3(x, Math.max(groundHeight(x, z), 1) + 2, z);
 };
 
+export const DEST = 3;
+export const destPos = (i: number, k: number): THREE.Vector3 => {
+  const c = PLACES[i];
+  const a = hash2(i, k, 101) * Math.PI * 2;
+  const r = 520 + 820 * hash2(i, k, 103);
+  const x = c.x + Math.cos(a) * r;
+  const z = c.z + Math.sin(a) * r;
+  return new THREE.Vector3(x, Math.max(groundHeight(x, z), 0) + 60, z);
+};
+
 export const relicPos = (i: number, k: number): { x: number; z: number } => {
   const c = PLACES[i];
   const a = hash2(i, k, 91) * Math.PI * 2;
@@ -56,6 +70,10 @@ export class Mech {
   readonly braziers: { p: THREE.Vector3; flame: THREE.Mesh; lit: boolean }[] = [];
   readonly relics: THREE.Mesh[] = [];
   private relicPlace = -1;
+  private beacon = new THREE.Group();
+  private wing: THREE.Group[] = [];
+  private wingCool = 2;
+  private beaconRing: THREE.Mesh;
   private breathCool = 0;
   private flameMat = new THREE.MeshBasicMaterial({ color: 0xffa04a, toneMapped: false, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
   private tmp = new THREE.Vector3();
@@ -103,6 +121,24 @@ export class Mech {
       this.group.add(g);
       this.braziers.push({ p, flame, lit: false });
     }
+    const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, 520, 10, 1, true).translate(0, 260, 0), new THREE.MeshBasicMaterial({ color: 0xbfe6ff, toneMapped: false, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    this.beaconRing = new THREE.Mesh(new THREE.TorusGeometry(26, 1.6, 8, 48), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+    this.beacon.add(beam, this.beaconRing);
+    this.beacon.visible = false;
+    this.group.add(this.beacon);
+    const hull = new THREE.ConeGeometry(2.2, 8, 5).rotateX(Math.PI / 2);
+    const hm = new THREE.MeshStandardMaterial({ color: 0xdfe8f5, roughness: 0.4, flatShading: true });
+    const glow = new THREE.MeshBasicMaterial({ color: 0x7fd0ff, toneMapped: false });
+    for (let k = 0; k < 2; k++) {
+      const g = new THREE.Group();
+      g.add(new THREE.Mesh(hull, hm));
+      const e = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), glow);
+      e.position.z = -4.2;
+      g.add(e);
+      g.visible = false;
+      this.group.add(g);
+      this.wing.push(g);
+    }
     const relicGeo = new THREE.OctahedronGeometry(1.5, 0).scale(1, 1.5, 1);
     const relicMat = new THREE.MeshBasicMaterial({ color: 0x9dffd8, toneMapped: false });
     for (let k = 0; k < RELICS; k++) {
@@ -138,8 +174,31 @@ export class Mech {
     return true;
   }
 
+  /** The next destination in this world, or null once all are reached. */
+  target(place: number, deeds: readonly string[]): THREE.Vector3 | null {
+    if (place >= PLACES.length - 1) return null;
+    for (let k = 0; k < DEST; k++) if (!deeds.includes(`d:${place}:${k}`)) return destPos(place, k);
+    return null;
+  }
+
   litCount(): number {
     return this.braziers.filter((b) => b.lit).length;
+  }
+
+  /** Wingmen fire: ask for it each frame; true when a shot is ready. */
+  wingReady(dt: number, on: boolean): boolean {
+    this.wingCool -= dt;
+    if (!on || this.wingCool > 0) return false;
+    this.wingCool = 2.4;
+    return true;
+  }
+
+  hooksCorps(): void {
+    this.hooks.corps();
+  }
+
+  wingPos(k: number): THREE.Vector3 {
+    return this.wing[k].position;
   }
 
   update(dt: number, craft: Craft, w: readonly number[], time: number, walking: boolean, deeds: string[], place: number): void {
@@ -167,6 +226,41 @@ export class Mech {
           this.hooks.sling(wl.p.x, wl.p.z);
         }
       }
+    });
+    // Destinations: a free run, one beacon at a time. Each reached one is a checkpoint.
+    const tg = walking ? null : this.target(place, deeds);
+    this.beacon.visible = !!tg;
+    if (tg) {
+      this.beacon.position.copy(tg);
+      this.beaconRing.rotation.x = Math.PI / 2;
+      this.beaconRing.rotation.z = time * 0.8;
+      this.beaconRing.scale.setScalar(1 + Math.sin(time * 3) * 0.06);
+      const dx = tg.x - craft.pos.x;
+      const dz = tg.z - craft.pos.z;
+      if (dx * dx + dz * dz < 55 * 55 && Math.abs(tg.y - craft.pos.y) < 160) {
+        let k = 0;
+        while (deeds.includes(`d:${place}:${k}`)) k++;
+        deeds.push(`d:${place}:${k}`);
+        this.bursts.burst(tg.x, tg.y, tg.z, 60, 46, this.col.setHex(0xbfe6ff));
+        this.hooks.dest(deeds.filter((s) => s.startsWith(`d:${place}:`)).length, place);
+      }
+    }
+    // Space Corps: two wingmen fly formation in the Slow Orbit and clear what comes at you.
+    const corps = w[ORBIT] > 0.5 && !walking;
+    this.wing.forEach((g, k) => {
+      g.visible = corps;
+      if (!corps) return;
+      const side = k === 0 ? -1 : 1;
+      const rx = Math.cos(craft.yaw);
+      const rz = -Math.sin(craft.yaw);
+      const tx = craft.pos.x + rx * side * 22 - craft.fwd.x * 14;
+      const ty = craft.pos.y + 3 + Math.sin(time * 1.3 + k * 2) * 2;
+      const tz = craft.pos.z + rz * side * 22 - craft.fwd.z * 14;
+      g.position.x += (tx - g.position.x) * Math.min(1, dt * 3);
+      g.position.y += (ty - g.position.y) * Math.min(1, dt * 3);
+      g.position.z += (tz - g.position.z) * Math.min(1, dt * 3);
+      g.rotation.y = craft.yaw;
+      g.rotation.z = Math.sin(time * 1.1 + k) * 0.25;
     });
     // Braziers: light what was lit before, flicker the flames.
     if (this.braziers.some((b, k) => b.lit !== deeds.includes(`b:${k}`))) this.braziers.forEach((b, k) => ((b.lit = deeds.includes(`b:${k}`)), (b.flame.visible = b.lit)));

@@ -22,7 +22,7 @@ import { Post } from "./post";
 import { Terrain, makeWater } from "./terrain";
 import { Ambient, Bursts } from "./fx";
 import { PLACES, PLACE_COUNT, SEA, STILL, WORLD_R, dominant, groundHeight, weights } from "./places";
-import { Mech } from "./mech";
+import { Mech, DEST } from "./mech";
 import { Props, clock } from "./props";
 import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
@@ -595,6 +595,20 @@ const mech = new Mech(bursts, {
     if (n >= 18) save.shine += 40;
     store(save);
   },
+  dest(n, place) {
+    bump(3);
+    save.shine += 12 * comboMult();
+    anchor = { x: craft.pos.x, y: craft.pos.y, z: craft.pos.z, yaw: craft.yaw };
+    sound.chirp("happy");
+    sound.hit("win");
+    ui.toast(n >= DEST ? `Route complete · ${names(place)} · +60 shine` : `Checkpoint ${n} of ${DEST} · ${names(place)}`, 2600);
+    if (n >= DEST) save.shine += 60;
+    store(save);
+  },
+  corps() {
+    bump(1);
+    ui.toast("Corps · cleared", 1100);
+  },
   relic(n, place) {
     bump(1);
     save.shine += 6;
@@ -606,9 +620,25 @@ const mech = new Mech(bursts, {
 });
 scene.add(mech.group);
 
+let pulseCool = 0;
+/** F outside a job: a pulse that breaks mines and spikes ahead; the dragon also breathes fire. */
 function breathe(): void {
-  if (walker.on || dead || jobs.active || !playing) return;
+  if (walker.on || dead || jobs.active || !playing || warp.active) return;
   if (mech.breathe(craft, save.deeds, dominant(w))) sound.chirp("alert");
+  if (pulseCool > 0) return;
+  pulseCool = 0.28;
+  sound.chirp("alert");
+  for (let i = 0; i < 10; i++) {
+    const s = 160 + Math.random() * 60;
+    bursts.spawn(craft.pos.x + craft.fwd.x * 6, craft.pos.y + craft.fwd.y * 6 - 0.6, craft.pos.z + craft.fwd.z * 6, craft.fwd.x * s, craft.fwd.y * s, craft.fwd.z * s, 0.35, 2.2, tmpColor.set(PLACES[dominant(w)].accent));
+  }
+  const n = hazards.shoot(craft);
+  if (n > 0) {
+    bump(2);
+    save.shine += n * comboMult();
+    save.stats.shot = (save.stats.shot ?? 0) + n;
+    ui.toast("Hit", 700);
+  }
 }
 function hurt(kind: string, fx = 0, fz = 0): void {
   if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
@@ -958,7 +988,7 @@ function begin(cont: boolean, daily = false): void {
   anchor = null;
   camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
   rig.mode = (camAuto ? "chase" : save.cam) as CamMode;
-  cutT = 10;
+  cutT = 4;
   barsT = 3;
   rig.snap();
   ui.setCamLabel(camAuto ? "auto" : rig.mode);
@@ -1151,7 +1181,19 @@ function frameBody(now: number): void {
   if (!paused && rewinding <= 0) {
     if (walker.on) walk(dt);
     else craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
-    if (playing) mech.update(dt, craft, w, time, walker.on, save.deeds, pi);
+    if (playing) {
+      pulseCool -= dt;
+      mech.update(dt, craft, w, time, walker.on, save.deeds, pi);
+      if (mech.wingReady(dt, w[6] > 0.5 && !walker.on && !dead && !jobs.active)) {
+        const n = hazards.shoot(craft, 340, -1, 1);
+        if (n > 0) {
+          const p = mech.wingPos(0);
+          for (let i = 0; i < 8; i++) bursts.spawn(p.x, p.y, p.z, craft.fwd.x * 120, craft.fwd.y * 120, craft.fwd.z * 120, 0.4, 2, tmpColor.setHex(0x7fd0ff));
+          save.stats.corps = (save.stats.corps ?? 0) + n;
+          mech.hooksCorps();
+        }
+      }
+    }
     trailT += dt;
     if (playing && trailT >= 0.05) {
       trailT = 0;
@@ -1281,7 +1323,7 @@ function frameBody(now: number): void {
       let next: CamMode = Math.random() < 0.2 ? "chase" : cuts[Math.floor(Math.random() * cuts.length)];
       if (next === rig.mode) next = cuts[(Math.max(0, cuts.indexOf(next)) + 1) % cuts.length];
       rig.mode = next;
-      cutT = 7 + Math.random() * 8;
+      cutT = 5 + Math.random() * 6;
     }
     // Moments get their own shot.
     const boosting = craft.boosting > 0.6;
@@ -1535,6 +1577,8 @@ function refreshHud(pi: number): void {
   const cp = police.stars > 0 ? police.nearest(craft) : null;
   if (cp) markers.push({ label: "Warden", bearing: bear(cp.x, cp.z) });
   if (gd < 2400) markers.push({ label: "Portal", bearing: bear(gg.x, gg.z) });
+  const dt0 = walker.on ? null : mech.target(pi, save.deeds);
+  if (dt0) markers.push({ label: "Destination", bearing: bear(dt0.x, dt0.z), hot: true });
   let qd = Infinity;
   let qq = quests[0];
   for (const q of quests) {

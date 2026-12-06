@@ -184,3 +184,16 @@ describe("world mechanics", () => {
     expect(s.deeds).toEqual(["b:3", "r:2:5"]);
   });
 });
+
+import { destPos, DEST } from "../src/mech";
+describe("destinations", () => {
+  it("sets three checkpoints per world inside the world", () => {
+    for (let i = 0; i < STILL; i++) for (let k = 0; k < DEST; k++) {
+      const p = destPos(i, k);
+      expect(Math.hypot(p.x - PLACES[i].x, p.z - PLACES[i].z)).toBeLessThan(1500);
+    }
+  });
+  it("accepts destination deeds", () => {
+    expect(clean({ deeds: ["d:2:1", "d:x"] }).deeds).toEqual(["d:2:1"]);
+  });
+});

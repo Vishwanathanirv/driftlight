@@ -349,8 +349,17 @@ export class Rig {
         look = 20;
         fovT = 58 + sp * 10;
         break;
-      default:
+      default: {
+        // The chase breathes: it swings out on a turn, leans in on a boost, and rises and falls on a slow wave.
+        const swing = clamp(-c.roll * 9, -9, 9);
+        side = swing + Math.sin(time * 0.31) * 2.6;
+        up = 3.8 + Math.sin(time * 0.23 + 1.3) * 1.5 + c.boosting * -1.6;
+        dist = 13 + sp * 8 - c.boosting * 4 + Math.sin(time * 0.17) * 1.8;
+        look = 34 + c.boosting * 12;
+        tilt = clamp(c.roll * 0.35, -0.2, 0.2) + Math.sin(time * 0.4) * 0.03;
+        fovT += Math.sin(time * 0.2) * 3;
         break;
+      }
     }
     if (this.mode === "drift" || direct) {
       // tgt set above

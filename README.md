@@ -50,6 +50,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 - Slow Orbit: twelve gravity wells. Skim the rim to slingshot to a higher speed. The dark core ends the run.
 - Ember Spine: F breathes fire. Light all eighteen braziers for Dragonlight.
 
+- Destinations: three white beacons per world, reached in turn. Each is a checkpoint.
+- F fires a pulse in every world that breaks mines and orbiting spikes. In the Slow Orbit two Corps wingmen clear what comes at you.
+- Portals are star-shaped doorways. The crossing opens a star over halftone and a white-out.
+
 Online play is not built: it needs a server.
 
 ## Contracts

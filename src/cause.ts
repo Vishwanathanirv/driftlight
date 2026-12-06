@@ -28,6 +28,7 @@ export const CONTROLS: { craft: string; keys: string }[] = [
   { craft: "Racing, Courier, Escape", keys: "W throttle · S brake · A D steer · Space gust" },
   { craft: "Gunship", keys: "Steer as flight · F fire (locks the nearest) · Space gust" },
   { craft: "Stealth", keys: "A D steer · Shift crawl · F decoy" },
+  { craft: "Every world", keys: "F fires a pulse that breaks mines and spikes. Fly to the white beacon for a checkpoint" },
   { craft: "Slow Orbit", keys: "Skim the rim of a gravity well to slingshot. The dark core ends the run" },
   { craft: "Ember Spine", keys: "F breathes fire. Fly at a brazier to light it" },
   { craft: "On foot", keys: "V lands (fly low) and takes off · W S walk · A D turn · Space jump · Shift run" },

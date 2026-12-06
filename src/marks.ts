@@ -18,6 +18,8 @@ export const MARKS: Mark[] = [
   { id: "dragonlight", name: "Dragonlight", text: "Light every brazier in the Ember Spine.", test: (s) => s.deeds.filter((d) => d.startsWith("b:")).length >= 18 },
   { id: "relics", name: "Relic Hunter", text: "Find every relic on foot.", test: (s) => s.deeds.filter((d) => d.startsWith("r:")).length >= 6 * STILL },
   { id: "slinger", name: "Slingshot", text: "Swing round ten gravity wells.", test: (s) => (s.stats.sling ?? 0) >= 10 },
+  { id: "pathfinder", name: "Pathfinder", text: "Reach every destination in a world.", test: (s) => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => [0, 1, 2].every((k) => s.deeds.includes(`d:${i}:${k}`))) },
+  { id: "sharpshot", name: "Sharpshot", text: "Break twenty mines or spikes with the pulse.", test: (s) => (s.stats.shot ?? 0) >= 20 },
   { id: "first", name: "First Light", text: "Light a lantern.", test: (s) => s.lit.slice(0, STILL).some(Boolean) },
   { id: "six", name: "Eight Flames", text: "Light all eight lanterns.", test: (s) => s.lit.slice(0, STILL).every(Boolean) },
   { id: "hand", name: "Odd Jobs", text: "Finish four different jobs.", test: (s) => s.sigils.filter((x) => JOBS.includes(x)).length >= 4 },
