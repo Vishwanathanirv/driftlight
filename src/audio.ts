@@ -92,6 +92,67 @@ export class Sound {
     for (let k = 0; k < 6; k++) window.setTimeout(() => this.pluck(this.score.note(k, 2), 0.09, "sine", 3), k * 140);
   }
 
+  /** Sounds for the dimensions. */
+  dim(kind: string, v = 0): void {
+    if (!this.ctx) return;
+    const n = this.score.note.bind(this.score);
+    switch (kind) {
+      case "kick":
+        this.pluck(n(0, 0), 0.34, "sine", 0.35);
+        break;
+      case "hat":
+        this.pluck(n(v, 5), 0.02, "square", 0.05);
+        break;
+      case "good":
+        this.pluck(n(v, 3), 0.11, "triangle", 0.5);
+        break;
+      case "bad":
+        this.pluck(n(1, 1), 0.2, "sawtooth", 0.4);
+        break;
+      case "jump":
+        this.pluck(n(2 + v * 3, 3), 0.07, "sine", 0.25);
+        break;
+      case "orb":
+        this.pluck(n(7, 4), 0.07, "triangle", 0.4);
+        break;
+      case "shot":
+        this.pluck(n(0, 5), 0.012, "square", 0.04);
+        break;
+      case "boom":
+        this.pluck(n(0, 1), 0.16, "sawtooth", 0.45);
+        break;
+      case "hb":
+        this.pluck(n(0, 0) * 0.9, 0.2 * v + 0.05, "sine", 0.22);
+        break;
+      case "alert":
+        this.pluck(n(9, 3), 0.14, "sawtooth", 0.7);
+        break;
+      case "win":
+        this.hit("win");
+        break;
+      case "lose":
+        this.hit("lose");
+        break;
+      case "warp":
+        this.hit("rift");
+        break;
+      default:
+        break;
+    }
+  }
+
+  /** Wick speaks in two-note blips. */
+  chirp(mood: "calm" | "alert" | "hurt" | "happy"): void {
+    if (!this.ctx) return;
+    const seq: Record<string, [number, number][]> = {
+      calm: [[7, 0], [9, 90]],
+      alert: [[9, 0], [9, 80], [9, 160]],
+      hurt: [[4, 0], [1, 110]],
+      happy: [[5, 0], [7, 70], [9, 140], [12, 210]],
+    };
+    for (const [d, t] of seq[mood]) window.setTimeout(() => this.pluck(this.score.note(d, 4), 0.06, "sine", 0.22), t);
+  }
+
   melody(k: number): void {
     this.pluck(this.score.note(k, 3), 0.13, "triangle", 1.1);
     this.pluck(this.score.note(k, 4), 0.04, "sine", 1.6);

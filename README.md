@@ -2,7 +2,7 @@
 
 A 3D game that never ends the way you expect. Cross seven worlds, each with its own look, motion, craft and sound. Something is always about to interrupt.
 
-Six lanterns, then the Still Point. No game over.
+Six lanterns, then the Still Point. Hit things and your hull drops. Lose it all and it is game over; you come back in the same world.
 
 ## Every journey is different
 
@@ -13,6 +13,26 @@ One seed per journey picks, for each world:
 - the craft's livery
 
 Seven crafts, one per world: paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, lantern orb.
+
+## Gateways: the multiverse
+
+Every world has a swirling gateway. Fly through it, or through a rift, and the game changes genre:
+
+| Dimension | Genre |
+|---|---|
+| Stage | Rhythm |
+| Skyline | Runner |
+| Orbit | Shoot-em-up |
+| Highway | Racing |
+| Hollow | Stealth |
+
+Clear one to earn its sigil.
+
+## Obstacles
+
+Spires, orbiting spikes, timed light curtains and mines that come for you. Five hull pips. Sparks and lanterns repair.
+
+Wick, a small spirit, rides beside you and warns you.
 
 ## Interruptions
 
@@ -25,6 +45,7 @@ Seven crafts, one per world: paper crane, leaf skiff, shard kite, quill, brass o
 | Crosswind | The air shoves you sideways. |
 | Rift | Step through to another world. |
 | Supply drop | Catch it before the weather buries it. |
+| Ambush | A ring of mines closes in without warning. |
 
 ## Gigs
 

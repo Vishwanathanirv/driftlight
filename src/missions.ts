@@ -23,6 +23,7 @@ export const KINDS: Kind[] = [
   { id: "drop", text: (t) => (t === 1 ? "Catch a supply drop" : `Catch ${t} supply drops`), targets: [1, 2], worth: 4, mode: "sum" },
   { id: "fly", text: (t) => `Fly ${t} km`, targets: [3, 5, 8], worth: 1, mode: "sum" },
   { id: "low", text: (t) => `Skim low for ${t} s`, targets: [8, 12, 20], worth: 0.5, mode: "sum" },
+  { id: "dim", text: (t) => (t === 1 ? "Clear a dimension" : `Clear ${t} dimensions`), targets: [1, 2], worth: 6, mode: "sum" },
   { id: "find", text: (t) => (t === 1 ? "Find a landmark" : `Find ${t} landmarks`), targets: [1, 2, 3], worth: 3, mode: "sum" },
 ];
 

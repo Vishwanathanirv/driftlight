@@ -163,3 +163,27 @@ button { font: inherit; color: inherit; }
 @keyframes brift { from { letter-spacing: 1.4em; filter: blur(12px) hue-rotate(120deg); opacity: 0; } }
 .banner.e-drop b { color: #f2d49b; animation: bdrop 0.9s cubic-bezier(0.3, 1.6, 0.4, 1) both; }
 @keyframes bdrop { from { transform: translateY(-80px); opacity: 0; } }
+
+/* Hull */
+.hull { position: absolute; left: 22px; bottom: 36px; display: flex; gap: 6px; }
+.hull i { width: 22px; height: 5px; border-radius: 3px; background: rgba(243,236,220,0.2); transition: background 0.3s, box-shadow 0.3s; }
+.hull i.on { background: var(--ink); box-shadow: 0 0 10px rgba(243,236,220,0.5); }
+.hull.low i.on { background: #ff5a6e; box-shadow: 0 0 12px #ff5a6e; animation: hullpulse 0.7s ease-in-out infinite; }
+@keyframes hullpulse { 50% { opacity: 0.4; } }
+
+/* Game over: each world fails in its own voice */
+.over { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at 50% 50%, rgba(40,0,10,0.55), rgba(5,2,6,0.92)); opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.9s; }
+.over.on { opacity: 1; visibility: visible; pointer-events: auto; }
+.over .ov { text-align: center; padding: 0 24px; }
+.over h2 { margin: 0; font: 400 clamp(40px, 10vw, 104px) / 1 var(--serif); letter-spacing: 0.14em; text-indent: 0.14em; text-transform: uppercase; color: #ffe9e4; text-shadow: 0 0 40px var(--ac); animation: ovin 1.6s cubic-bezier(0.2, 1, 0.3, 1) both; }
+@keyframes ovin { from { letter-spacing: 0.6em; opacity: 0; filter: blur(14px); } }
+.over p { margin: 22px 0 32px; color: var(--soft); font: 400 15px / 1.8 var(--serif); letter-spacing: 0.06em; }
+.over.t-paper h2 { animation: ovpaper 1.4s steps(6) both; font-family: "Comic Sans MS", "Chalkboard SE", var(--serif); }
+@keyframes ovpaper { 0% { transform: rotate(-5deg) scale(1.3); opacity: 0; } 100% { transform: rotate(-1deg); } }
+.over.t-glass h2 { animation: ovglass 1.6s ease both; text-shadow: -4px 0 #ff6ad5, 4px 0 #6ae0ff; }
+@keyframes ovglass { from { transform: scaleY(0.05); opacity: 0; } }
+.over.t-salt h2, .over.t-clock h2 { font-family: ui-monospace, "Courier New", monospace; }
+.over.t-clock h2 { animation: ovclock 1.2s steps(8) both; }
+@keyframes ovclock { from { clip-path: inset(0 100% 0 0); } }
+.over.t-neon h2 { animation: ovneon 1.6s linear both; color: #fff; text-shadow: 0 0 10px #35f0ff, 0 0 40px #ff4fd8; }
+@keyframes ovneon { 0% { opacity: 0; } 8% { opacity: 1; } 12% { opacity: 0.1; } 18% { opacity: 1; } 24% { opacity: 0.3; } 30%, 100% { opacity: 1; } }

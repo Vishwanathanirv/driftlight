@@ -50,6 +50,8 @@ export class UI {
   private banner: HTMLElement;
   private gigsEl: HTMLElement;
   private bars: HTMLElement;
+  private hullEl: HTMLElement;
+  private overEl: HTMLElement;
   private nChoices = 0;
   busy = false;
 
@@ -61,6 +63,7 @@ export class UI {
         <div class="compass" id="compass"></div>
         <div class="banner" id="banner"><b></b><span></span></div>
         <div class="tools"><button class="btn" id="b-cam">Camera</button><button class="btn" id="b-j">Journal</button><button class="btn" id="b-snd">Sound</button></div>
+        <div class="hull" id="hull"></div>
         <div class="gust" id="gust"><i></i></div>
         <div class="touch"><button class="btn" id="b-boost">Gust</button></div>
       </div>
@@ -72,6 +75,7 @@ export class UI {
       <div class="ptitle" id="ptitle"><h2></h2><p></p></div>
       <div class="card" id="card"><small></small><h3></h3><p></p></div>
       <div class="journal" id="journal"></div>
+      <div class="over" id="over"></div>
       <div class="fade" id="fade"></div>
       <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Seven worlds. Something follows.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
     this.cap = $("#cap");
@@ -90,6 +94,9 @@ export class UI {
     this.hud = $("#hud");
     this.fadeEl = $("#fade");
     this.banner = $("#banner");
+    this.hullEl = $("#hull");
+    this.overEl = $("#over");
+    for (let i = 0; i < 5; i++) this.hullEl.append(document.createElement("i"));
     this.gigsEl = $("#gigs");
     this.bars = $("#bars");
     const started = save.intro || save.taken.length > 0;
@@ -103,7 +110,7 @@ export class UI {
     };
     mk(started ? "Continue" : "Begin", true);
     if (started) mk("New journey", false);
-    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>On a phone: drag to steer.";
+    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Fly into a swirling gateway to change genre. On a phone: drag to steer.";
     for (let i = 0; i < 6; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
@@ -159,6 +166,38 @@ export class UI {
     }
     const s = $("span", b);
     if (s.textContent !== info) s.textContent = info;
+  }
+
+  setHull(n: number, max: number): void {
+    [...this.hullEl.children].forEach((p, i) => {
+      p.classList.toggle("on", i < n);
+      (p as HTMLElement).style.display = i < max ? "" : "none";
+    });
+    this.hullEl.classList.toggle("low", n <= 1);
+  }
+
+  hideHud(on: boolean): void {
+    this.hud.classList.toggle("hide", on);
+  }
+
+  /** Game over: shown in the style of the world you fell in. */
+  showOver(place: number, lines: string[], retry: () => void): void {
+    const p = PLACES[place];
+    this.overEl.className = `over on t-${p.id}`;
+    this.overEl.style.setProperty("--ac", p.accent);
+    this.overEl.innerHTML = `<div class="ov"><h2>Game over</h2><p>${lines.join("<br>")}</p><button class="btn" id="ov-r">Back in</button></div>`;
+    $("#ov-r").addEventListener("click", () => {
+      this.hideOver();
+      retry();
+    });
+  }
+
+  hideOver(): void {
+    this.overEl.classList.remove("on");
+  }
+
+  get overShown(): boolean {
+    return this.overEl.classList.contains("on");
   }
 
   /** Letterbox bars: wide for talk and set pieces, open for flight. */

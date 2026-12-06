@@ -4,6 +4,9 @@ import { buildForms } from "./forms";
 import { Events, type Ctx } from "./events";
 import { Missions, gigText } from "./missions";
 import { LENSES, applyLens, variantsFor, type Variant } from "./director";
+import { Hazards } from "./hazards";
+import { Companion } from "./companion";
+import { DIMS, DimHost, GATE_DIM, type DimResult } from "./dims";
 import { Env } from "./env";
 import { Post } from "./post";
 import { Terrain, makeWater } from "./terrain";
@@ -37,6 +40,17 @@ const body = buildForms(new THREE.Color(PLACES[0].accent));
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
 scene.add(body.group, body.scarf, shadow);
 const post = new Post(renderer);
+const hazards = new Hazards(bursts);
+const wick = new Companion(new THREE.Color(PLACES[0].accent));
+scene.add(hazards.group, wick.group);
+const HULL = 5;
+let hull = HULL;
+let invulnT = 0;
+let dead = false;
+let deadT = 0;
+let gateCool = 0;
+let alertT = 0;
+let nearD = Infinity;
 
 let save: Save = load();
 const sound = new Sound();
@@ -305,21 +319,34 @@ const events = new Events(bursts, {
       if (map[id]) missions.notify(map[id]);
       if (id !== "rift") {
         sound.hit("win");
+        wick.set("happy", 1.6);
+        sound.chirp("happy");
         craft.gust = Math.min(1, craft.gust + 0.5);
+        if (id === "drop") heal(2);
+        else if (id === "signal") heal(1);
       }
       flashV = Math.max(flashV, 0.15);
     } else sound.hit("lose");
     store(save);
   },
   hit() {
-    rig.shake = Math.max(rig.shake, 0.7);
-    sound.hit("lose");
-    flashV = Math.max(flashV, 0.12);
+    hurt("hush", craft.pos.x - craft.fwd.x * 10, craft.pos.z - craft.fwd.z * 10);
+  },
+  ambush() {
+    hazards.ambush(craft);
+    sound.hit("warn");
+    rig.shake = 0.5;
   },
   note(k) {
     sound.melody(k);
   },
-  rift(to) {
+  rift(to, dim) {
+    if (dim) {
+      missions.notify("rift");
+      save.stats.rift = (save.stats.rift ?? 0) + 1;
+      startDim(dim);
+      return;
+    }
     const p = PLACES[to];
     const a = Math.random() * Math.PI * 2;
     const r = 500 + Math.random() * 400;
@@ -345,6 +372,124 @@ const events = new Events(bursts, {
 });
 scene.add(events.group);
 
+function heal(n: number): void {
+  hull = Math.min(HULL, hull + n);
+  ui.setHull(hull, HULL);
+}
+
+function hurt(_kind: string, fx = 0, fz = 0): void {
+  if (invulnT > 0 || dead) return;
+  hull--;
+  invulnT = 1.8;
+  rig.shake = Math.max(rig.shake, 0.9);
+  flashV = Math.max(flashV, 0.4);
+  sound.hit("lose");
+  wick.set("hurt", 1.6);
+  sound.chirp("hurt");
+  craft.gust = Math.max(0, craft.gust - 0.12);
+  const dx = craft.pos.x - fx;
+  const dz = craft.pos.z - fz;
+  const d = Math.max(1, Math.hypot(dx, dz));
+  craft.pos.x += (dx / d) * 16;
+  craft.pos.z += (dz / d) * 16;
+  craft.pos.y += 6;
+  ui.setHull(hull, HULL);
+  if (hull <= 0) die();
+}
+
+function die(): void {
+  dead = true;
+  deadT = 0;
+  save.stats.deaths = (save.stats.deaths ?? 0) + 1;
+  flashV = 0.9;
+  sound.hit("lose");
+  wick.set("hurt", 99);
+  events.cancel();
+  ui.setBanner(null);
+  store(save);
+}
+
+function showGameOver(): void {
+  const sparks = save.got.reduce((a, b) => a + b, 0);
+  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit`, `${save.shine} shine kept`], respawn);
+}
+
+function respawn(): void {
+  dead = false;
+  hull = HULL;
+  invulnT = 3;
+  hazards.clear();
+  const p = PLACES[dominant(w)];
+  const a = Math.random() * Math.PI * 2;
+  const x = p.x + Math.cos(a) * 380;
+  const z = p.z + Math.sin(a) * 380;
+  craft.reset(x, Math.max(groundHeight(x, z), 0) + 150, z, Math.atan2(p.x - x, p.z - z));
+  rig.snap();
+  scarfReady = false;
+  wick.set("calm", 0.1);
+  ui.setHull(hull, HULL);
+  rig.mode = "chase";
+  cutT = 20;
+}
+
+/** Gateways stand in every world; each opens onto a different kind of game. */
+const gates: { x: number; y: number; z: number; dim: string; disc: THREE.Mesh; ring: THREE.Mesh }[] = [];
+for (let i = 0; i < PLACE_COUNT; i++) {
+  const b = beaconPos(i);
+  const x = b.x + Math.cos(2.4) * (i === STILL ? 200 : 300);
+  const z = b.z + Math.sin(2.4) * (i === STILL ? 200 : 300);
+  const y = Math.max(groundHeight(x, z), 0) + 95;
+  const dim = GATE_DIM[i];
+  const col = new THREE.Color(DIMS[dim]().accent);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(30, 2.4, 8, 48), new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(28, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 520, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  pillar.position.set(x, y + 200, z);
+  for (const o of [ring, disc]) {
+    o.position.set(x, y, z);
+    o.lookAt(b.x, y, b.z);
+  }
+  scene.add(ring, disc, pillar);
+  gates.push({ x, y, z, dim, disc, ring });
+}
+
+const dims = new DimHost(onDimDone, (k, v) => sound.dim(k, v));
+
+function startDim(id: string): void {
+  events.cancel();
+  hazards.clear();
+  ui.setBanner(null);
+  ui.setBars(false);
+  ui.hideHud(true);
+  resetInput();
+  sound.hit("rift");
+  dims.start(id);
+}
+
+function onDimDone(r: DimResult): void {
+  ui.hideHud(false);
+  resetInput();
+  gateCool = 30;
+  rig.snap();
+  last = performance.now();
+  if (r.win) {
+    const first = !save.sigils.includes(r.id);
+    if (first) save.sigils.push(r.id);
+    const gain = 6 + Math.min(14, Math.round(r.score / 500)) + (first ? 15 : 0);
+    save.shine += gain;
+    save.stats.dims = (save.stats.dims ?? 0) + 1;
+    missions.notify("dim");
+    craft.gust = 1;
+    heal(2);
+    wick.set("happy", 2);
+    sound.chirp("happy");
+    flashV = 0.8;
+    ui.toast(first ? `Sigil · ${r.name} · +${gain} shine` : `${r.name} cleared · +${gain} shine`, 4200);
+    if (first && save.sigils.length === Object.keys(DIMS).length) window.setTimeout(() => ui.say([{ text: "Five sigils. The gateways know your name." }]), 1600);
+  } else ui.toast("Not this time. The gateway stays open.", 3200);
+  store(save);
+}
+
 function choose(n: number): void {
   const i = talkPlace;
   if (i < 0) return;
@@ -366,6 +511,12 @@ function begin(cont: boolean): void {
   sound.start();
   sound.setEnabled(save.sound);
   scarfReady = false;
+  hull = HULL;
+  dead = false;
+  invulnT = 2;
+  hazards.clear();
+  ui.hideOver();
+  ui.setHull(hull, HULL);
   const st = cont ? save.at : null;
   if (st) craft.reset(st.x, st.y, st.z, st.yaw);
   else craft.reset(PLACES[0].x, 120, PLACES[0].z, 0);
@@ -479,6 +630,12 @@ function frame(now: number): void {
     }
   }
   time += dt;
+  if (dims.active) {
+    dims.frame(dt);
+    ui.tick(dt);
+    requestAnimationFrame(frame);
+    return;
+  }
   weights(craft.pos.x, craft.pos.z, w);
   const pi = dominant(w);
   let pull = 0;
@@ -489,7 +646,7 @@ function frame(now: number): void {
     gust += PLACES[i].air.gust * w[i];
     if (w[i] > 0.55) fps = PLACES[i].fps;
   }
-  const paused = journalOpen || freeze;
+  const paused = journalOpen || freeze || dead;
   if (playing) {
     const kx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
     const ky = ((keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0)) * (save.invert ? -1 : 1);
@@ -517,6 +674,20 @@ function frame(now: number): void {
       if (craft.pos.y - Math.max(craft.contact.ground, 0) < 26) lowAcc += dt;
       if (flyAcc > 0.25) (missions.notify("fly", flyAcc), (flyAcc = 0));
       if (lowAcc > 1) (missions.notify("low", lowAcc), (lowAcc = 0));
+      const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending, 0.55 + 0.08 * game.litCount());
+      if (hit) hurt(hit.kind, hit.x, hit.z);
+      nearD = hazards.nearestAhead(craft);
+      if (nearD < 230 && alertT <= 0) {
+        wick.set("alert", 0.9);
+        sound.chirp("alert");
+        alertT = 3.5;
+      }
+      gateCool = Math.max(0, gateCool - dt);
+      for (const g of gates) {
+        g.disc.rotation.z += dt * 1.4;
+        g.ring.rotation.z -= dt * 0.6;
+        if (gateCool <= 0 && !dead && Math.hypot(g.x - craft.pos.x, g.y - craft.pos.y, g.z - craft.pos.z) < 34) startDim(g.dim);
+      }
     }
   }
   terrain.update(craft.pos.x, craft.pos.z);
@@ -571,7 +742,18 @@ function frame(now: number): void {
   body.pose.rotation.set(-poseP, 0, poseR);
   const wob = Math.sin((fps > 0 ? Math.floor(time * fps) / fps : time) * 9) * 0.04 * (0.3 + craft.boosting);
   body.pose.rotation.z += wob;
-  if (w[pi] > 0.5) body.set(pi);
+  if (w[pi] > 0.5) {
+    body.set(pi);
+    wick.setAccent(tmpColor.set(PLACES[pi].accent));
+  }
+  invulnT = Math.max(0, invulnT - dt);
+  alertT -= dt;
+  body.group.visible = invulnT <= 0 || Math.floor(time * 14) % 2 === 0;
+  wick.update(dt, craft, time, nearD < 320 ? hazards.threat : null);
+  if (dead && !ui.overShown) {
+    deadT += dt;
+    if (deadT > 1.4) showGameOver();
+  }
   body.animate(dt, time, fps > 0 ? Math.floor(time * fps) / fps : time, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, craft.roll);
   updateScarf(dt, fps);
   const gnd = craft.contact.ground;
@@ -597,6 +779,7 @@ function frame(now: number): void {
   if (playing && uiT > 0.1) {
     uiT = 0;
     ui.setGust(craft.gust);
+    ui.setHull(hull, HULL);
     refreshHud(pi);
     const st = events.status();
     if (st) ui.setBanner(events.active, st.title, st.info);
@@ -696,6 +879,16 @@ function refreshHud(pi: number): void {
     const b = beaconPos(STILL);
     markers.push({ label: "Still Point", bearing: bear(b.x, b.z) });
   }
+  let gd = Infinity;
+  let gg = gates[0];
+  for (const g of gates) {
+    const d = Math.hypot(g.x - craft.pos.x, g.z - craft.pos.z);
+    if (d < gd) {
+      gd = d;
+      gg = g;
+    }
+  }
+  if (gd < 2400) markers.push({ label: "Gateway", bearing: bear(gg.x, gg.z) });
   const et = events.target();
   if (et) markers.push({ label: "Event", bearing: bear(et.x, et.z) });
   ui.setQuests(rows);
@@ -724,7 +917,7 @@ if (import.meta.env.DEV) {
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
     at: (x: number, y: number, z: number, yaw = 0) => { scarfReady = false; craft.reset(x, y, z, yaw); rig.snap(); props.update(x, z, 900, true); },
     begin: () => begin(true),
-    hooks, groundHeight, events, missions: () => missions, body, variants: () => variants,
+    hooks, groundHeight, events, hazards, wick, dims, hurt, startDim, gates, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
     ev: (id: string) => events.force(id, craft, { place: dominant(w), safe: false, busy: false, lit: save.lit, pulse: 0 }),
   };
 }

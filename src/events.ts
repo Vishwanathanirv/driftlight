@@ -9,9 +9,13 @@ export interface EventHooks {
   end(id: string, win: boolean, line: string, shine: number): void;
   hit(): void;
   note(k: number): void;
-  rift(to: number): void;
+  rift(to: number, dim: string | null): void;
+  ambush(): void;
   say(line: string): void;
 }
+
+const DIM_NAMES: Record<string, string> = { stage: "the Stage", skyline: "the Skyline", orbit: "Orbit", highway: "the Highway", hollow: "the Hollow" };
+const DIM_LIST = Object.keys(DIM_NAMES);
 
 export interface Ctx {
   place: number;
@@ -68,6 +72,11 @@ export class Events {
     return this.cur ? this.cur.target() : null;
   }
 
+  /** Drop the current event without a word. */
+  cancel(): void {
+    if (this.cur) this.finish(2, true);
+  }
+
   /** Dev and testing: start one now. */
   force(id: string, c: Craft, ctx: Ctx): void {
     if (this.cur) this.finish(2, true);
@@ -99,7 +108,8 @@ export class Events {
       ["melody", 2],
       ["signal", 2],
       ["wind", quiet ? 0 : 1.5],
-      ["rift", 2.2],
+      ["rift", 2.6],
+      ["ambush", quiet ? 0 : 2.2],
       ["drop", 2],
     ];
     let sum = 0;
@@ -120,6 +130,7 @@ export class Events {
       signal: (cc) => this.signal(cc),
       wind: (cc) => this.wind(cc),
       rift: (cc, x) => this.rift(cc, x),
+      ambush: (cc) => this.ambush(cc),
       drop: (cc) => this.drop(cc),
     };
     const f = make[id] ?? make.drop;
@@ -442,11 +453,12 @@ export class Events {
     const dark = choices.filter((i) => !ctx.lit[i]);
     const to = (dark.length ? dark : choices)[Math.floor(Math.random() * (dark.length ? dark.length : choices.length))];
     let left = 55;
+    const dim = Math.random() < 0.6 ? DIM_LIST[Math.floor(Math.random() * DIM_LIST.length)] : null;
     const self = this;
     return {
       id: "rift",
       title: "Rift",
-      line: `A tear in the air. It leads to ${PLACES[to].name.replace(/^The /, "")}.`,
+      line: dim ? `A tear in the air. It opens onto ${DIM_NAMES[dim]}.` : `A tear in the air. It leads to ${PLACES[to].name.replace(/^The /, "")}.`,
       winLine: "",
       loseLine: "The rift closed.",
       shine: 4,
@@ -459,10 +471,38 @@ export class Events {
         disc.scale.setScalar(1 + Math.sin(time * 4) * 0.05);
         ring.rotation.z -= dt;
         if (cr.pos.distanceTo(p) < 34) {
-          self.hooks.rift(to);
+          self.hooks.rift(to, dim);
           return 1;
         }
         return left <= 0 ? 2 : 0;
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- ambush
+  private ambush(_c: Craft): Ev {
+    let t = 0;
+    let spawned = false;
+    const self = this;
+    return {
+      id: "ambush",
+      title: "Ambush",
+      line: "Something is here.",
+      winLine: "Clear. Breathe.",
+      loseLine: "",
+      shine: 6,
+      target: () => null,
+      info: () => (spawned ? `${Math.max(0, Math.ceil(17 - t))} s` : ""),
+      update(dt) {
+        t += dt;
+        self.tension = 1;
+        self.fx.red += (0.7 - self.fx.red) * 0.1;
+        self.fx.shake = Math.max(self.fx.shake, 0.18);
+        if (!spawned && t > 1.3) {
+          spawned = true;
+          self.hooks.ambush();
+        }
+        return t > 17 ? 1 : 0;
       },
     };
   }
