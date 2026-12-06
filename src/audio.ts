@@ -199,6 +199,15 @@ export class Sound {
   }
 
   /** A short hit for events: low for danger, bright for a win. */
+  siren(flip: boolean): void {
+    this.pluck(flip ? 740 : 560, 0.045, "sawtooth", 0.3);
+  }
+
+  crack(): void {
+    this.pluck(180, 0.16, "sawtooth", 0.18);
+    this.pluck(90, 0.2, "sine", 0.3);
+  }
+
   rewind(): void {
     if (!this.ctx) return;
     for (let k = 0; k < 14; k++) window.setTimeout(() => this.pluck(this.score.note(13 - k, 3), 0.07, "triangle", 0.5), k * 55);

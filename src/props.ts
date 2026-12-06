@@ -168,6 +168,12 @@ export class Props {
   private lastZ = Infinity;
   private w = new Array(PLACE_COUNT).fill(0);
   private col = new THREE.Color();
+  /** Things you can hit: x, bottom, top, z, radius, kind (1 breakable, 2 solid), key. */
+  private cols = new Float32Array(7 * 6000);
+  private nCol = 0;
+  private keys = new Int32Array(6000);
+  private broken = new Set<number>();
+  private lastR = 900;
 
   constructor() {
     for (const def of DEFS) {
@@ -183,11 +189,49 @@ export class Props {
     }
   }
 
+  /** The thing a sphere at (x, y, z) is inside, if any: kind 2 is solid, kind 1 can be smashed. */
+  collide(x: number, y: number, z: number, rad: number): { kind: number; key: number; x: number; z: number } | null {
+    const c = this.cols;
+    for (let i = 0; i < this.nCol; i++) {
+      const o = i * 7;
+      const r = c[o + 4] + rad;
+      const dx = x - c[o];
+      const dz = z - c[o + 3];
+      if (dx * dx + dz * dz < r * r && y + rad > c[o + 1] && y - rad < c[o + 2]) return { kind: c[o + 5], key: this.keys[i], x: c[o], z: c[o + 3] };
+    }
+    return null;
+  }
+
+  /** Distance to the nearest solid thing in front of a craft, or Infinity. */
+  solidAhead(x: number, y: number, z: number, fx: number, fz: number, range: number): number {
+    const c = this.cols;
+    let best = Infinity;
+    for (let i = 0; i < this.nCol; i++) {
+      const o = i * 7;
+      if (c[o + 5] < 2 || y < c[o + 1] - 20 || y > c[o + 2] + 20) continue;
+      const dx = c[o] - x;
+      const dz = c[o + 3] - z;
+      const along = dx * fx + dz * fz;
+      if (along < 0 || along > range) continue;
+      const side = Math.abs(dx * fz - dz * fx);
+      if (side < c[o + 4] + 22 && along < best) best = along;
+    }
+    return best;
+  }
+
+  /** Break a small thing for good. */
+  smash(key: number): void {
+    this.broken.add(key);
+    this.update(this.lastX, this.lastZ, this.lastR, true);
+  }
+
   /** Rebuilds the standing things around (x, z) when the craft has moved far enough. */
   update(x: number, z: number, radius: number, force = false): void {
     if (!force && Math.hypot(x - this.lastX, z - this.lastZ) < 56) return;
     this.lastX = x;
     this.lastZ = z;
+    this.lastR = radius;
+    this.nCol = 0;
     for (const b of this.built) b.count = 0;
     const w = this.w;
     for (let di = 0; di < this.built.length; di++) {
@@ -214,6 +258,8 @@ export class Props {
             const jz = d.grid ? 0 : (hash2(cx, cz, di * 31 + k * 7 + 3) - 0.5) * cell;
             const px = ccx + jx;
             const pz = ccz + jz;
+            const key = ((cx * 73856093) ^ (cz * 19349663) ^ ((di * 31 + k) * 83492791)) | 0;
+            if (this.broken.has(key)) continue;
             const gh = groundHeight(px, pz);
             if (d.minH !== undefined && gh < d.minH) continue;
             if (d.maxH !== undefined && gh > d.maxH) continue;
@@ -230,6 +276,21 @@ export class Props {
             V.set(px, base + lift - (d.water ? 0 : 0.4), pz);
             S.set(sz, ht, sz);
             M.compose(V, Q, S);
+            if (!d.water && !d.lift && this.nCol < 6000) {
+              const kind = ht >= 30 || sz >= 14 ? 2 : 1;
+              const near = (px - x) ** 2 + (pz - z) ** 2 < 380 * 380;
+              if (kind === 2 || near) {
+                const o = this.nCol * 7;
+                this.cols[o] = px;
+                this.cols[o + 1] = base - 1;
+                this.cols[o + 2] = base + ht;
+                this.cols[o + 3] = pz;
+                this.cols[o + 4] = Math.max(1.6, sz * (kind === 2 ? 0.42 : 0.45));
+                this.cols[o + 5] = kind;
+                this.keys[this.nCol] = key;
+                this.nCol++;
+              }
+            }
             const pal = d.palette[Math.floor(r2 * 97) % d.palette.length];
             this.col.set(pal);
             for (const m of b.meshes) {

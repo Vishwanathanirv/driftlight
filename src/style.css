@@ -213,3 +213,10 @@ button { font: inherit; color: inherit; }
 .rwm.ready { color: #ffe9b0; }
 .rwm.ready i { box-shadow: 0 0 12px #ffd166; background: #ffd166; }
 .ov .ob { display: flex; gap: 12px; justify-content: center; margin-top: 8px; }
+
+.wanted { position: absolute; left: 50%; top: 100px; transform: translateX(-50%); opacity: 0; text-align: center; pointer-events: none; transition: opacity 0.4s; }
+.wanted.on { opacity: 1; }
+.wanted b { font: 700 18px / 1 var(--sans); letter-spacing: 0.25em; text-indent: 0.25em; color: #fff; animation: siren 0.33s steps(1) infinite; }
+.wanted s { text-decoration: none; opacity: 0.22; }
+.wanted i { display: block; height: 3px; margin: 8px auto 0; max-width: 160px; background: #ff2640; box-shadow: 0 0 10px #ff2640; }
+@keyframes siren { 0% { text-shadow: 0 0 3px #000, 0 0 16px #ff2640; } 50% { text-shadow: 0 0 3px #000, 0 0 16px #2a6bff; } }

@@ -64,7 +64,7 @@ export class UI {
         <div class="banner" id="banner"><b></b><span></span></div>
         <div class="tools"><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
-        <div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><i></i></div>
+        <div class="wanted" id="wanted"></div><div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><i></i></div>
         <div class="touch"><button class="btn" id="b-boost">Gust</button></div>
       </div>
       <div class="bars" id="bars"><i></i><i></i></div>
@@ -110,7 +110,7 @@ export class UI {
     };
     mk(started ? "Continue" : "Begin", true);
     if (started) mk("New journey", false);
-    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Each world plays its own genre. Portals cross between worlds. Beams offer jobs. F fires. R rewinds time. One hit and it is over. On a phone: drag to steer.";
+    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Each world plays its own genre. Portals cross between worlds. Beams offer jobs. F fires. R rewinds time. Buildings are solid. Smash things and the Wardens come. One hit and it is over. On a phone: drag to steer.";
     for (let i = 0; i < 6; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
@@ -142,6 +142,16 @@ export class UI {
 
   setLit(lit: boolean[]): void {
     [...this.pips.children].forEach((p, i) => p.classList.toggle("on", !!lit[i]));
+  }
+
+  setWanted(stars: number, bust: number): void {
+    const el = $("#wanted");
+    if (stars <= 0) {
+      el.className = "wanted";
+      return;
+    }
+    el.className = "wanted on";
+    el.innerHTML = `<b>${"★".repeat(stars)}<s>${"★".repeat(5 - stars)}</s></b><i style="width:${Math.round(bust * 100)}%"></i>`;
   }
 
   setRewind(k: number): void {

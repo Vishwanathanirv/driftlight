@@ -10,6 +10,7 @@ import { Warp } from "./warp";
 import { Jobs } from "./jobs";
 import { VERSES } from "./verses";
 import { Portal } from "./portal";
+import { Police } from "./police";
 import { Env } from "./env";
 import { Post } from "./post";
 import { Terrain, makeWater } from "./terrain";
@@ -44,8 +45,12 @@ const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI /
 scene.add(body.group, body.scarf, shadow);
 const post = new Post(renderer);
 const hazards = new Hazards(bursts);
+const police = new Police(bursts);
+let smashCd = 0;
+let sirenT = 0;
+let lastStars = 0;
 const wick = new Companion(new THREE.Color(PLACES[0].accent));
-scene.add(hazards.group, wick.group);
+scene.add(hazards.group, wick.group, police.group);
 const HULL = 1;
 let hull = HULL;
 let invulnT = 0;
@@ -362,7 +367,7 @@ function jumpTo(to: number): void {
   const z = p.z + Math.sin(a) * r;
   craft.reset(x, Math.max(groundHeight(x, z), 0) + 150, z, a + Math.PI);
   terrain.prime(x, z);
-  props.update(x, z, 900, true);
+  settle();
   rig.snap();
   scarfReady = false;
   flashV = 1;
@@ -442,6 +447,8 @@ function rewind(): void {
     ui.hideOver();
   }
   hazards.clear();
+  police.clear(true);
+  police.heat *= 0.5;
   hurtLock = REWIND_S + 2.6;
   ui.setBars(true);
   barsT = REWIND_S + 0.4;
@@ -449,6 +456,16 @@ function rewind(): void {
   flashV = 0.5;
   rig.shake = 0.4;
   ui.toast("Rewind", 1800);
+}
+
+/** Never land inside a building: slide the craft clear of anything solid. */
+function settle(): void {
+  props.update(craft.pos.x, craft.pos.z, 900, true);
+  for (let i = 0; i < 14; i++) {
+    if (!props.collide(craft.pos.x, craft.pos.y, craft.pos.z, 16)) break;
+    craft.pos.x += Math.sin(craft.yaw + 1.1) * 90;
+    craft.pos.z += Math.cos(craft.yaw + 1.1) * 90;
+  }
 }
 
 function respawn(): void {
@@ -461,6 +478,8 @@ function respawn(): void {
   const x = p.x + Math.cos(a) * 380;
   const z = p.z + Math.sin(a) * 380;
   craft.reset(x, Math.max(groundHeight(x, z), 0) + 150, z, Math.atan2(p.x - x, p.z - z));
+  settle();
+  police.clear();
   rig.snap();
   scarfReady = false;
   wick.set("calm", 0.1);
@@ -545,6 +564,7 @@ const jobs = new Jobs(bursts, {
     } else {
       sound.hit("lose");
       ui.toast(line || "Job lost.", 3200);
+      if (id !== "escape") police.add(1);
     }
     store(save);
   },
@@ -602,7 +622,8 @@ function begin(cont: boolean): void {
   const st = cont ? save.at : null;
   if (st) craft.reset(st.x, st.y, st.z, st.yaw);
   else craft.reset(PLACES[0].x, 120, PLACES[0].z, 0);
-  props.update(craft.pos.x, craft.pos.z, 900, true);
+  police.clear();
+  settle();
   camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
   rig.mode = (camAuto ? "chase" : save.cam) as CamMode;
   cutT = 40;
@@ -777,7 +798,7 @@ function frame(now: number): void {
     rewindCharge = Math.min(1, rewindCharge + dt / 40);
     if (playing) {
       game.update(dt, craft, time, hooks, fps);
-      const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30 || !!jobs.active, lit: save.lit, pulse: sound.pulse };
+      const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30 || !!jobs.active || police.stars >= 2, lit: save.lit, pulse: sound.pulse };
       events.update(dt, craft, time, ctx);
       flyAcc += (craft.speed * dt) / 1000;
       if (craft.pos.y - Math.max(craft.contact.ground, 0) < 26) lowAcc += dt;
@@ -785,11 +806,41 @@ function frame(now: number): void {
       if (lowAcc > 1) (missions.notify("low", lowAcc), (lowAcc = 0));
       const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending, 0.85 + 0.1 * game.litCount());
       if (hit) hurt(hit.kind, hit.x, hit.z);
-      nearD = hazards.nearestAhead(craft);
+      nearD = Math.min(hazards.nearestAhead(craft), props.solidAhead(craft.pos.x, craft.pos.y, craft.pos.z, Math.sin(craft.yaw), Math.cos(craft.yaw), 90 + craft.speed * 2.2));
       if (nearD < 230 && alertT <= 0) {
         wick.set("alert", 0.9);
         sound.chirp("alert");
         alertT = 3.5;
+      }
+      smashCd = Math.max(0, smashCd - dt);
+      if (invulnT <= 0 && !dead) {
+        const hit = props.collide(craft.pos.x, craft.pos.y, craft.pos.z, 5);
+        if (hit && hit.kind === 2) hurt("wall", hit.x, hit.z);
+        else if (hit && smashCd <= 0) {
+          smashCd = 0.25;
+          props.smash(hit.key);
+          bursts.burst(craft.pos.x, craft.pos.y, craft.pos.z, 18, 26, new THREE.Color(0xf2e6c8));
+          craft.speed = Math.max(30, craft.speed * 0.86);
+          rig.shake = Math.max(rig.shake, 0.35);
+          sound.crack();
+          if (police.add(0.34) > 0 || lastStars === 0) ui.toast("Wardens alerted", 2200);
+        }
+      }
+      const verdict = police.update(dt, craft, time, nearLit(), sinceBegin < 40 || ending || dead);
+      if (verdict === "caught") {
+        ui.toast("Caught", 1600);
+        hurt("caught", craft.pos.x, craft.pos.z);
+      }
+      const stars = police.stars;
+      if (stars > lastStars) {
+        sound.hit("warn");
+        wick.set("alert", 1.4);
+      }
+      lastStars = stars;
+      sirenT -= dt;
+      if (stars > 0 && police.count > 0 && sirenT <= 0) {
+        sirenT = 0.55;
+        sound.siren(Math.floor(time / 0.55) % 2 === 0);
       }
       gateCool = Math.max(0, gateCool - dt);
       jobs.update(dt, craft, time);
@@ -902,6 +953,7 @@ function frame(now: number): void {
     ui.setGust(craft.gust);
     ui.setHull(hull, HULL);
     ui.setRewind(rewindCharge);
+    ui.setWanted(police.stars, police.bust);
     refreshHud(pi);
     const st = jobs.status() ?? events.status();
     if (st) ui.setBanner(jobs.active ?? events.active, st.title, st.info);
@@ -1010,6 +1062,8 @@ function refreshHud(pi: number): void {
       gg = g;
     }
   }
+  const cp = police.stars > 0 ? police.nearest(craft) : null;
+  if (cp) markers.push({ label: "Warden", bearing: bear(cp.x, cp.z) });
   if (gd < 2400) markers.push({ label: "Portal", bearing: bear(gg.x, gg.z) });
   let qd = Infinity;
   let qq = quests[0];
@@ -1049,7 +1103,7 @@ if (import.meta.env.DEV) {
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
     at: (x: number, y: number, z: number, yaw = 0) => { scarfReady = false; craft.reset(x, y, z, yaw); rig.snap(); props.update(x, z, 900, true); },
     begin: () => begin(true),
-    hooks, groundHeight, events, hazards, wick, warp, jobs, hurt, startJob, gates, rewind, get rewindCharge() { return rewindCharge; }, quests, travel, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
+    hooks, groundHeight, events, hazards, police, wick, warp, jobs, hurt, startJob, gates, rewind, get rewindCharge() { return rewindCharge; }, quests, travel, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
     ev: (id: string) => events.force(id, craft, { place: dominant(w), safe: false, busy: false, lit: save.lit, pulse: 0 }),
   };
 }

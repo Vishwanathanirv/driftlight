@@ -32,6 +32,14 @@ Jobs start when you fly into a contact beam. They play in the world, with no sep
 
 Portals cross between worlds.
 
+## Solid world
+
+Buildings, towers and crystals are solid: hit one and the run ends. Wick calls out anything big dead ahead. Small things (trees, posts) break for good when you plough through, and that raises your heat.
+
+## Wardens
+
+Heat comes from smashing things and from failed jobs. Each star sends two Wardens, faster each time. Stay near one and you are caught. Outrun them, ride out a lantern's glow, or rewind.
+
 ## Time
 
 R rewinds about three seconds, undoes what was hunting you and recharges in forty. It can also be spent from the game-over screen. A rising tone and a ticking clock build as a job runs out of time.
