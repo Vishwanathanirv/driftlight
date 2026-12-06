@@ -252,3 +252,12 @@ button { font: inherit; color: inherit; }
 .combo b { display: block; font: 700 26px / 1 var(--sans); color: #ffd166; text-shadow: 0 0 2px #000, 0 0 16px rgba(255,209,102,0.6); letter-spacing: 0.04em; }
 .combo i { display: block; height: 3px; margin-top: 6px; margin-left: auto; background: #ffd166; box-shadow: 0 0 10px #ffd166; border-radius: 3px; }
 .jshare { position: fixed; right: 130px; top: 18px; padding: 10px 22px; font-size: 11px; }
+
+@media (max-width: 640px) {
+  .compass { top: auto; bottom: 120px; width: calc(100vw - 44px); }
+  .place { padding-right: 70px; }
+  .tools { right: 10px; top: 10px; }
+  .touch { flex-direction: row !important; right: 10px; bottom: 16px; gap: 8px; }
+  .touch .btn { width: 66px !important; height: 66px !important; }
+  .combo { top: 54px; right: 12px; }
+}

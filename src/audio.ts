@@ -12,6 +12,20 @@ export class Sound {
   private shepPh = 0;
   private clockT = 0;
   enabled = true;
+  /** Dev and testing: peak and rms of what is being played. */
+  meter: AnalyserNode | null = null;
+  level(): { peak: number; rms: number; state: string } {
+    if (!this.meter || !this.ctx) return { peak: 0, rms: 0, state: "none" };
+    const b = new Float32Array(this.meter.fftSize);
+    this.meter.getFloatTimeDomainData(b);
+    let p = 0;
+    let s = 0;
+    for (const v of b) {
+      p = Math.max(p, Math.abs(v));
+      s += v * v;
+    }
+    return { peak: p, rms: Math.sqrt(s / b.length), state: this.ctx.state };
+  }
 
   start(): void {
     if (this.ctx) {
@@ -24,6 +38,9 @@ export class Sound {
     this.master.gain.value = this.enabled ? 0.8 : 0;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(ctx.destination);
+    this.meter = ctx.createAnalyser();
+    this.meter.fftSize = 2048;
+    comp.connect(this.meter);
     this.score = new Score(ctx, this.master);
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = buf.getChannelData(0);

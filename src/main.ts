@@ -857,10 +857,18 @@ function updateScarf(dt: number, fps: number): void {
   pos.needsUpdate = true;
 }
 
+const perf = { js: [] as number[], dt: [] as number[], on: false };
+let perfLast = 0;
 function frame(now: number): void {
   requestAnimationFrame(frame);
   try {
-    frameBody(now);
+    if (import.meta.env.DEV && perf.on) {
+      const t0 = performance.now();
+      frameBody(now);
+      perf.js.push(performance.now() - t0);
+      if (perfLast) perf.dt.push(now - perfLast);
+      perfLast = now;
+    } else frameBody(now);
   } catch (e) {
     console.error(e);
     rewinding = 0;
@@ -1296,6 +1304,8 @@ function updateEnding(dt: number): void {
 requestAnimationFrame(frame);
 if (import.meta.env.DEV) {
   (window as unknown as { __dl: object }).__dl = {
+    perf,
+    sound,
     craft, rig, keys, get game() { return game; }, get save() { return save; }, terrain, props, scene, ui, water, env,
     freeze: (v: boolean) => (freeze = v),
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
