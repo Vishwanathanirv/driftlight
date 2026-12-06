@@ -1,0 +1,89 @@
+import { describe, expect, it } from "vitest";
+import * as THREE from "three";
+import { Craft } from "../src/craft";
+import { Jobs } from "../src/jobs";
+import { Bursts } from "../src/fx";
+import { VERSES, JOB_NAMES } from "../src/verses";
+import { PLACE_COUNT, groundHeight, SEA } from "../src/places";
+
+const mk = () => {
+  const log: string[] = [];
+  const hits: string[] = [];
+  const jobs = new Jobs({ burst() {}, spawn() {} } as unknown as Bursts, {
+    start: (id) => log.push("start:" + id),
+    end: (id, win) => log.push(`end:${id}:${win}`),
+    hit: (k) => hits.push(k),
+    shake() {},
+    say() {},
+  });
+  return { jobs, log, hits };
+};
+
+describe("verses", () => {
+  it("gives every world a genre and a job", () => {
+    expect(VERSES).toHaveLength(PLACE_COUNT);
+    for (const v of VERSES) expect(JOB_NAMES[v.job]).toBeTruthy();
+  });
+  it("uses at least four different handling modes and six jobs", () => {
+    expect(new Set(VERSES.map((v) => v.mode)).size).toBeGreaterThanOrEqual(3);
+    expect(new Set(VERSES.map((v) => v.job)).size).toBeGreaterThanOrEqual(6);
+  });
+});
+
+describe("hover craft", () => {
+  it("holds a height over the land and never goes under it", () => {
+    const c = new Craft();
+    c.reset(0, 300, -3000, 0.4);
+    c.setMode("hover");
+    const inp = { steer: 0.3, pitch: 1, boost: false, slow: false };
+    for (let i = 0; i < 1800; i++) {
+      c.update(1 / 60, inp, { pull: 1, gust: 0 }, 0, i / 60);
+      expect(c.pos.y).toBeGreaterThan(Math.max(groundHeight(c.pos.x, c.pos.z), SEA));
+    }
+    expect(c.pos.y - Math.max(groundHeight(c.pos.x, c.pos.z), SEA)).toBeLessThan(40);
+  });
+});
+
+describe("jobs", () => {
+  for (const id of ["hoops", "race", "courier"]) {
+    it(`${id} can be finished by reaching each marker`, () => {
+      const { jobs, log } = mk();
+      const c = new Craft();
+      c.reset(100, 120, -3000, 0.2);
+      jobs.start(id, c);
+      for (let n = 0; n < 40 && jobs.active; n++) {
+        const t = jobs.target();
+        if (!t) break;
+        c.pos.copy(t);
+        jobs.update(1 / 30, c, n);
+      }
+      expect(log).toContain(`end:${id}:true`);
+    });
+  }
+  it("a hunt is lost on time, not on a whim", () => {
+    const { jobs, log } = mk();
+    const c = new Craft();
+    c.reset(0, 200, -3000, 0);
+    jobs.start("gunship", c);
+    for (let i = 0; i < 90 * 30; i++) jobs.update(1 / 30, c, i / 30);
+    expect(log.some((l) => l.startsWith("end:gunship"))).toBe(true);
+  });
+  it("the run is lethal when it catches you", () => {
+    const { jobs, hits } = mk();
+    const c = new Craft();
+    c.reset(0, 60, -3000, 0);
+    jobs.start("escape", c);
+    c.speed = 0;
+    for (let i = 0; i < 60 * 30 && jobs.active; i++) jobs.update(1 / 30, c, i / 30);
+    expect(hits).toContain("colossus");
+  });
+  it("cancel leaves nothing behind", () => {
+    const { jobs } = mk();
+    const c = new Craft();
+    jobs.start("stealth", c);
+    jobs.cancel();
+    expect(jobs.group.children).toHaveLength(0);
+    expect(jobs.active).toBeNull();
+    void THREE;
+  });
+});

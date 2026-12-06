@@ -6,7 +6,9 @@ import { Missions, gigText } from "./missions";
 import { LENSES, applyLens, variantsFor, type Variant } from "./director";
 import { Hazards } from "./hazards";
 import { Companion } from "./companion";
-import { DIMS, DimHost, GATE_DIM, type DimResult } from "./dims";
+import { Warp } from "./warp";
+import { Jobs } from "./jobs";
+import { JOB_NAMES, VERSES } from "./verses";
 import { Portal } from "./portal";
 import { Env } from "./env";
 import { Post } from "./post";
@@ -50,6 +52,8 @@ let invulnT = 0;
 let dead = false;
 let deadT = 0;
 let gateCool = 0;
+let verseAt = -1;
+let verseSeen = false;
 let alertT = 0;
 let nearD = Infinity;
 
@@ -404,6 +408,7 @@ function die(): void {
   sound.hit("lose");
   wick.set("hurt", 99);
   events.cancel();
+  jobs.cancel();
   ui.setBanner(null);
   store(save);
 }
@@ -437,7 +442,7 @@ function portalDest(i: number): number {
   return j === STILL && game.litCount() < 6 ? 0 : j;
 }
 const gates: { x: number; y: number; z: number; dest: number; portal: Portal }[] = [];
-const quests: { x: number; y: number; z: number; dim: string; mesh: THREE.Group }[] = [];
+const quests: { x: number; y: number; z: number; job: string; mesh: THREE.Group }[] = [];
 for (let i = 0; i < PLACE_COUNT; i++) {
   const b = beaconPos(i);
   const x = b.x + Math.cos(2.4) * (i === STILL ? 200 : 300);
@@ -451,8 +456,8 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   const qx = b.x + Math.cos(4.0) * 260;
   const qz = b.z + Math.sin(4.0) * 260;
   const qy = Math.max(groundHeight(qx, qz), 0) + 60;
-  const dim = GATE_DIM[i];
-  const col = new THREE.Color(DIMS[dim]().accent);
+  const job = VERSES[i].job;
+  const col = new THREE.Color(PLACES[i].accent);
   const mesh = new THREE.Group();
   mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(11, 0), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })));
   mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(17, 0), new THREE.MeshBasicMaterial({ color: col, wireframe: true, toneMapped: false })));
@@ -461,7 +466,7 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   mesh.add(beam);
   mesh.position.set(qx, qy, qz);
   scene.add(mesh);
-  quests.push({ x: qx, y: qy, z: qz, dim, mesh });
+  quests.push({ x: qx, y: qy, z: qz, job, mesh });
 }
 
 /** Cross to another world: mandala, halftone, white-out, and we are there. */
@@ -473,46 +478,59 @@ function travel(dest: number): void {
   ui.setBars(false);
   resetInput();
   sound.hit("rift");
-  dims.travel(PLACES[dest].accent, () => {
+  warp.travel(PLACES[dest].accent, () => {
     jumpTo(dest);
   });
 }
 
-const dims = new DimHost(onDimDone, (k, v) => sound.dim(k, v));
+const warp = new Warp((k, v) => sound.dim(k, v));
 
-function startDim(id: string): void {
-  events.cancel();
-  hazards.clear();
-  ui.setBanner(null);
-  ui.setBars(false);
-  ui.hideHud(true);
-  resetInput();
-  sound.hit("rift");
-  dims.start(id);
-}
+const jobs = new Jobs(bursts, {
+  start(_id, _title, line) {
+    events.cancel();
+    ui.setBars(true);
+    ui.toast(line, 5200);
+    sound.hit("rift");
+    wick.set("alert", 1.2);
+  },
+  end(id, win, line, shine) {
+    ui.setBars(false);
+    ui.setBanner(null);
+    if (win) {
+      const first = !save.sigils.includes(id);
+      if (first) save.sigils.push(id);
+      const gain = shine + (first ? 15 : 0);
+      save.shine += gain;
+      save.stats.dims = (save.stats.dims ?? 0) + 1;
+      missions.notify("job");
+      craft.gust = 1;
+      wick.set("happy", 2);
+      sound.chirp("happy");
+      sound.hit("win");
+      flashV = 0.7;
+      ui.toast(`${line} · +${gain} shine${first ? " · first time" : ""}`, 4200);
+    } else {
+      sound.hit("lose");
+      ui.toast(line || "Job lost.", 3200);
+    }
+    store(save);
+  },
+  hit(kind, x, z) {
+    hurt(kind, x, z);
+  },
+  shake(v) {
+    rig.shake = Math.max(rig.shake, v);
+  },
+  say(line) {
+    ui.toast(line, 3000);
+  },
+});
+scene.add(jobs.group);
 
-function onDimDone(r: DimResult): void {
-  ui.hideHud(false);
-  resetInput();
-  gateCool = 30;
-  rig.snap();
-  last = performance.now();
-  if (r.win) {
-    const first = !save.sigils.includes(r.id);
-    if (first) save.sigils.push(r.id);
-    const gain = 6 + Math.min(14, Math.round(r.score / 500)) + (first ? 15 : 0);
-    save.shine += gain;
-    save.stats.dims = (save.stats.dims ?? 0) + 1;
-    missions.notify("dim");
-    craft.gust = 1;
-    heal(2);
-    wick.set("happy", 2);
-    sound.chirp("happy");
-    flashV = 0.8;
-    ui.toast(first ? `Sigil · ${r.name} · +${gain} shine` : `${r.name} cleared · +${gain} shine`, 4200);
-    if (first && save.sigils.length === Object.keys(DIMS).length) window.setTimeout(() => ui.say([{ text: "Five sigils. The gateways know your name." }]), 1600);
-  } else ui.toast("Not this time. The gateway stays open.", 3200);
-  store(save);
+function startJob(id: string): void {
+  if (jobs.active || dead) return;
+  gateCool = 6;
+  jobs.start(id, craft);
 }
 
 function choose(n: number): void {
@@ -655,14 +673,22 @@ function frame(now: number): void {
     }
   }
   time += dt;
-  if (dims.active) {
-    dims.frame(dt);
+  if (warp.active) {
+    warp.frame(dt);
     ui.tick(dt);
     requestAnimationFrame(frame);
     return;
   }
   weights(craft.pos.x, craft.pos.z, w);
   const pi = dominant(w);
+  if (playing && w[pi] > 0.62 && pi !== verseAt) {
+    verseAt = pi;
+    const v = VERSES[pi];
+    craft.setMode(v.mode);
+    if (verseSeen) ui.toast(`${v.genre}${v.hint ? " · " + v.hint : ""}`, 3600);
+    verseSeen = true;
+    if (jobs.active) jobs.cancel();
+  }
   let pull = 0;
   let gust = 0;
   let fps = 0;
@@ -693,7 +719,7 @@ function frame(now: number): void {
     craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
     if (playing) {
       game.update(dt, craft, time, hooks, fps);
-      const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30, lit: save.lit, pulse: sound.pulse };
+      const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30 || !!jobs.active, lit: save.lit, pulse: sound.pulse };
       events.update(dt, craft, time, ctx);
       flyAcc += (craft.speed * dt) / 1000;
       if (craft.pos.y - Math.max(craft.contact.ground, 0) < 26) lowAcc += dt;
@@ -708,6 +734,8 @@ function frame(now: number): void {
         alertT = 3.5;
       }
       gateCool = Math.max(0, gateCool - dt);
+      jobs.update(dt, craft, time);
+      if (jobs.active === "gunship" && (keys.has("KeyF") || pointers > 0)) jobs.fire(craft);
       for (const g of gates) {
         if (Math.abs(g.x - craft.pos.x) + Math.abs(g.z - craft.pos.z) < 3500) {
           g.portal.group.lookAt(craft.pos);
@@ -717,7 +745,7 @@ function frame(now: number): void {
       }
       for (const q of quests) {
         q.mesh.rotation.y += dt * 0.9;
-        if (gateCool <= 0 && !dead && Math.hypot(q.x - craft.pos.x, q.y - craft.pos.y, q.z - craft.pos.z) < 34) startDim(q.dim);
+        if (gateCool <= 0 && !dead && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startJob(q.job);
       }
     }
   }
@@ -812,8 +840,8 @@ function frame(now: number): void {
     ui.setGust(craft.gust);
     ui.setHull(hull, HULL);
     refreshHud(pi);
-    const st = events.status();
-    if (st) ui.setBanner(events.active, st.title, st.info);
+    const st = jobs.status() ?? events.status();
+    if (st) ui.setBanner(jobs.active ?? events.active, st.title, st.info);
     ui.setGigs(
       missions.list.map((g) => ({ label: gigText(g), value: missions.progress(g) })),
       save.shine,
@@ -929,8 +957,8 @@ function refreshHud(pi: number): void {
       qq = q;
     }
   }
-  if (qd < 2000) markers.push({ label: "Side quest", bearing: bear(qq.x, qq.z) });
-  const et = events.target();
+  if (qd < 2000) markers.push({ label: `Job · ${JOB_NAMES[qq.job]}`, bearing: bear(qq.x, qq.z) });
+  const et = jobs.target() ?? events.target();
   if (et) markers.push({ label: "Event", bearing: bear(et.x, et.z) });
   ui.setQuests(rows);
   ui.setMarkers(markers);
@@ -958,7 +986,7 @@ if (import.meta.env.DEV) {
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
     at: (x: number, y: number, z: number, yaw = 0) => { scarfReady = false; craft.reset(x, y, z, yaw); rig.snap(); props.update(x, z, 900, true); },
     begin: () => begin(true),
-    hooks, groundHeight, events, hazards, wick, dims, hurt, startDim, gates, quests, travel, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
+    hooks, groundHeight, events, hazards, wick, warp, jobs, hurt, startJob, gates, quests, travel, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
     ev: (id: string) => events.force(id, craft, { place: dominant(w), safe: false, busy: false, lit: save.lit, pulse: 0 }),
   };
 }

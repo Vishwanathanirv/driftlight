@@ -14,19 +14,23 @@ One seed per journey picks, for each world:
 
 Seven crafts, one per world: paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, lantern orb.
 
-## Gateways: the multiverse
+## Verses
 
-Every world has a portal that crosses to another world, and a quest stone that offers a side quest in another genre:
+Every world plays its own genre. Cross a border and the handling changes.
 
-| Dimension | Genre |
-|---|---|
-| Stage | Rhythm |
-| Skyline | Runner |
-| Orbit | Shoot-em-up |
-| Highway | Racing |
-| Hollow | Stealth |
+| World | Genre | Job |
+|---|---|---|
+| Paper Shallows | Flight | Sky Course: fly the rings |
+| Lantern Marsh | Racing | Street Race: gates on the ground |
+| Glass Reach | Gunship | Hunt: F fires, shots can be outflown |
+| Salt Library | Stealth | Heist: three tomes, stay out of the light |
+| Clockwork Dunes | Escape | Run: outpace the Colossus to the green light |
+| Neon Canals | Courier | Delivery: pick up, two drops, clock resets |
+| Still Point | Free roam | Sky Course |
 
-Clear one to earn its sigil.
+Jobs start when you fly into a contact beam. They play in the world, with no separate screens. A failed job costs the job. Lethal things end the run.
+
+Portals cross between worlds.
 
 ## Obstacles
 

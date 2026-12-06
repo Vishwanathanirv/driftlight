@@ -17,6 +17,9 @@ export interface Contact {
   ground: number;
 }
 
+/** How the craft handles. Each world plays its own genre. */
+export type Mode = "glide" | "gun" | "hover" | "sneak";
+
 export const V_MIN = 34;
 export const V_CRUISE = 74;
 export const V_MAX = 150;
@@ -37,6 +40,63 @@ export class Craft {
   contact: Contact = { skim: false, water: false, ground: 0 };
   /** Set while the world edge is turning the craft back. */
   edge = 0;
+  mode: Mode = "glide";
+
+  setMode(m: Mode): void {
+    if (m === this.mode) return;
+    const was = this.mode;
+    this.mode = m;
+    if ((was === "hover" || was === "sneak") && (m === "glide" || m === "gun")) {
+      this.pitch = 0.12;
+      this.speed = Math.max(this.speed, V_CRUISE);
+    }
+    if (m === "hover" || m === "sneak") this.speed = Math.min(this.speed, 70);
+  }
+
+  /** Ground genres: a hover craft that holds a height over the land, with throttle, brake and drift. */
+  private ground(dt: number, inp: Input): void {
+    const sneak = this.mode === "sneak";
+    const vmax = sneak ? 46 : 118;
+    const vmin = sneak ? 14 : 26;
+    const cruise = sneak ? 28 : 62;
+    const h = sneak ? 3.6 : 5;
+    const sn = clamp((this.speed - vmin) / (vmax - vmin), 0, 1);
+    const rateT = inp.steer * (sneak ? 1.6 : 2.2 - 0.8 * sn);
+    this.yawRate += (rateT - this.yawRate) * (1 - Math.exp(-dt * 6));
+    this.yaw -= this.yawRate * dt;
+    let target = inp.pitch > 0.05 ? vmax : inp.pitch < -0.05 ? vmin : cruise;
+    if (inp.slow) target = Math.min(target, vmin + 6);
+    let gain = target > this.speed ? 1.1 : 2.4;
+    if (inp.boost && !sneak && this.gust > 0.02) {
+      target = vmax + 44;
+      gain = 2.2;
+      this.gust = Math.max(0, this.gust - dt * 0.22);
+      this.boosting = Math.min(1, this.boosting + dt * 4);
+    } else this.boosting = Math.max(0, this.boosting - dt * 2.5);
+    this.gust = Math.min(1, this.gust + dt * 0.012);
+    this.speed += (target - this.speed) * (1 - Math.exp(-dt * gain));
+    const gh = groundHeight(this.pos.x, this.pos.z);
+    const water = gh <= SEA + 0.2;
+    const want = Math.max(gh, SEA) + h;
+    const py = this.pos.y;
+    this.pos.y += (want - this.pos.y) * (1 - Math.exp(-dt * 8));
+    const slope = clamp((this.pos.y - py) / Math.max(dt * this.speed, 0.5), -0.5, 0.5);
+    this.pitch += (slope - this.pitch) * (1 - Math.exp(-dt * 7));
+    this.updateFwd();
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    this.vel.set(fx * this.speed, (this.pos.y - py) / Math.max(dt, 1e-4), fz * this.speed);
+    this.pos.x += fx * this.speed * dt;
+    this.pos.z += fz * this.speed * dt;
+    this.contact = { skim: !water, water, ground: gh };
+    const r = Math.hypot(this.pos.x, this.pos.z);
+    this.edge = clamp((r - (WORLD_R - 400)) / 400, 0, 1);
+    if (this.edge > 0) {
+      const toCenter = Math.atan2(-this.pos.x, -this.pos.z);
+      this.yaw += angDiff(toCenter, this.yaw) * this.edge * dt * 1.6;
+    }
+    this.roll += (-this.yawRate * (sneak ? 0.3 : 0.55) - this.roll) * (1 - Math.exp(-dt * 6));
+  }
 
   reset(x: number, y: number, z: number, yaw: number): void {
     this.pos.set(x, y, z);
@@ -53,6 +113,10 @@ export class Craft {
   }
 
   update(dt: number, inp: Input, air: { pull: number; gust: number }, lift: number, time: number): void {
+    if (this.mode === "hover" || this.mode === "sneak") {
+      this.ground(dt, inp);
+      return;
+    }
     // Steering: the turn rate eases off a little at speed, and the nose settles to a glide when you let go.
     const sn = clamp((this.speed - V_MIN) / (V_MAX - V_MIN), 0, 1);
     const rateT = inp.steer * (1.5 - 0.5 * sn);

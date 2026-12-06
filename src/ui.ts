@@ -110,7 +110,7 @@ export class UI {
     };
     mk(started ? "Continue" : "Begin", true);
     if (started) mk("New journey", false);
-    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Portals cross between worlds. Blue-white stones offer side quests. One hit and it is over. On a phone: drag to steer.";
+    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Each world plays its own genre. Portals cross between worlds. Beams offer jobs. F fires. One hit and it is over. On a phone: drag to steer.";
     for (let i = 0; i < 6; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
