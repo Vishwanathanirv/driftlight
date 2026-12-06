@@ -39,6 +39,8 @@ export interface Save {
   marks: string[];
   /** Best medal per job: 1 bronze, 2 silver, 3 gold. */
   medals: Record<string, number>;
+  /** The day of a daily journey, or empty. */
+  daily: string;
 }
 
 export interface Gig {
@@ -51,10 +53,20 @@ export interface Gig {
   r: number;
 }
 
-const KEY = "driftlight.v1";
+let key = "driftlight.v1";
+/** Daily journeys keep their own slot. Pass null for the main one. */
+export function useSlot(day: string | null): void {
+  key = day ? `driftlight.daily.${day}` : "driftlight.v1";
+}
+export const today = (): string => new Date().toISOString().slice(0, 10);
+export function dailySeed(day: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < day.length; i++) h = Math.imul(h ^ day.charCodeAt(i), 16777619);
+  return (h >>> 0) % 2 ** 31;
+}
 const bools = (n: number): boolean[] => new Array(n).fill(false);
 
-export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "auto", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {}, up: { aegis: 1 }, marks: [], medals: {} });
+export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "auto", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {}, up: { aegis: 1 }, marks: [], medals: {}, daily: "" });
 
 const arr = <T>(v: unknown, n: number, ok: (x: unknown) => x is T, def: T): T[] => {
   const a = Array.isArray(v) ? v : [];
@@ -83,7 +95,7 @@ export function clean(raw: unknown): Save {
     at,
     time: isN(r.time) ? r.time : 0,
     best: { chain: r.best && isN(r.best.chain) ? r.best.chain : 0 },
-    seed: isN(r.seed) ? Math.floor(r.seed) : f.seed,
+    seed: typeof r.seed === "number" && Number.isFinite(r.seed) && r.seed >= 0 && r.seed < 2 ** 32 ? Math.floor(r.seed) : f.seed,
     shine: isN(r.shine) ? Math.floor(r.shine) : 0,
     gigs: Array.isArray(r.gigs) ? r.gigs.filter((g): g is Gig => !!g && typeof g.kind === "string" && isN(g.t) && isN(g.n) && isN(g.r)).slice(0, 4).map((g) => ({ kind: g.kind.slice(0, 12), t: g.t, n: g.n, r: g.r })) : [],
     done: isN(r.done) ? Math.floor(r.done) : 0,
@@ -91,13 +103,14 @@ export function clean(raw: unknown): Save {
     stats: r.stats && typeof r.stats === "object" ? Object.fromEntries(Object.entries(r.stats).filter(([k, v]) => k.length < 14 && isN(v)).slice(0, 40)) : {},
     up: r.up && typeof r.up === "object" ? Object.fromEntries(Object.entries(r.up).filter(([k, v]) => k.length < 12 && typeof v === "number" && v >= 0 && v <= 5)) : { ...f.up },
     marks: Array.isArray(r.marks) ? [...new Set(r.marks.filter((x): x is string => typeof x === "string" && x.length < 16))].slice(0, 40) : [],
+    daily: typeof r.daily === "string" && /^\d{4}-\d\d-\d\d$/.test(r.daily) ? r.daily : "",
     medals: r.medals && typeof r.medals === "object" ? Object.fromEntries(Object.entries(r.medals).filter(([k, v]) => k.length < 12 && typeof v === "number" && v >= 1 && v <= 3)) : {},
   };
 }
 
 export function load(): Save {
   try {
-    const s = localStorage.getItem(KEY);
+    const s = localStorage.getItem(key);
     return s ? clean(JSON.parse(s)) : fresh();
   } catch {
     return fresh();
@@ -106,7 +119,7 @@ export function load(): Save {
 
 export function store(s: Save): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(s));
+    localStorage.setItem(key, JSON.stringify(s));
   } catch {
     /* private mode */
   }

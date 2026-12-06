@@ -13,7 +13,7 @@ const mk = () => {
     start: (id) => log.push("start:" + id),
     end: (id, win) => log.push(`end:${id}:${win}`),
     hit: (k) => hits.push(k),
-    shake() {},
+    shake() {}, beat() {},
     ambush() {},
     say() {},
   });
@@ -104,7 +104,7 @@ describe("more jobs", () => {
   });
   it("the gauntlet calls mines in", () => {
     let mines = 0;
-    const jobs = new Jobs({ burst() {}, spawn() {} } as unknown as Bursts, { start() {}, end() {}, hit() {}, shake() {}, say() {}, ambush: () => mines++ });
+    const jobs = new Jobs({ burst() {}, spawn() {} } as unknown as Bursts, { start() {}, end() {}, hit() {}, shake() {}, beat() {}, say() {}, ambush: () => mines++ });
     const c = new Craft();
     c.reset(0, 120, -3000, 0);
     jobs.start("gauntlet", c);

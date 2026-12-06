@@ -22,8 +22,8 @@ Every world plays its own genre. Cross a border and the handling changes.
 |---|---|---|
 | Paper Shallows | Flight | Sky Course: fly the rings |
 | Lantern Marsh | Racing | Street Race: gates on the ground |
-| Glass Reach | Gunship | Hunt: F fires, shots can be outflown |
-| Salt Library | Stealth | Heist: three tomes, stay out of the light |
+| Glass Reach | Gunship | Hunt: F fires with lock-on and chains; orange drones dive at you |
+| Salt Library | Stealth | Heist: three tomes, F throws a decoy that draws the lights |
 | Clockwork Dunes | Escape | Run: outpace the Colossus to the green light |
 | Neon Canals | Courier | Delivery: pick up, two drops, clock resets |
 | Still Point | Free roam | Sky Course |
@@ -43,6 +43,18 @@ Heat comes from smashing things and from failed jobs. Each star sends two Warden
 ## Workshop
 
 Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quick and Deep Rewind, Gust Tank, Cool Head, Courier's Cut. You start with a first-level Aegis. Jobs pay bronze, silver or gold by how much time you leave. Fourteen marks reward things worth doing. Skimming past solid things pays a little and refills the gust. Lanterns and portals set your respawn point.
+
+## Combo
+
+Sparks, near misses, rings and kills build a combo. Every four steps raises the multiplier, up to x5. It lifts job pay and near-miss shine. Getting hit or rewinding breaks it.
+
+## Keepers
+
+Each keeper asks one question. The first answer gives three sparks and a full Aegis. The second gives 25 shine and restores Rewind.
+
+## Daily
+
+The Daily button starts a journey seeded from today's date, kept in its own save. Share in the journal copies a short result card.
 
 ## Time
 

@@ -50,3 +50,35 @@ describe("marks", () => {
     expect(got).toEqual(expect.arrayContaining(["first", "wreck", "rich"]));
   });
 });
+
+import { dailySeed, today, useSlot, load, store } from "../src/save";
+
+describe("daily journey", () => {
+  it("has a stable seed per day and a valid date", () => {
+    expect(dailySeed("2026-12-06")).toBe(dailySeed("2026-12-06"));
+    expect(dailySeed("2026-12-06")).not.toBe(dailySeed("2026-12-07"));
+    expect(dailySeed("2026-12-06")).toBeLessThan(2 ** 31);
+    expect(today()).toMatch(/^\d{4}-\d\d-\d\d$/);
+  });
+  it("keeps a daily slot apart from the main one", () => {
+    const mem = new Map<string, string>();
+    (globalThis as unknown as { localStorage: Storage }).localStorage = { getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v) } as Storage;
+    useSlot(null);
+    const a = fresh();
+    a.shine = 11;
+    store(a);
+    useSlot("2026-12-06");
+    const b = fresh();
+    b.shine = 99;
+    b.daily = "2026-12-06";
+    store(b);
+    expect(load().shine).toBe(99);
+    useSlot(null);
+    expect(load().shine).toBe(11);
+    expect(load().daily).toBe("");
+  });
+  it("keeps a large seed instead of throwing it away", () => {
+    const s = clean({ seed: 1_900_000_000 });
+    expect(s.seed).toBe(1_900_000_000);
+  });
+});

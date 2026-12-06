@@ -11,6 +11,8 @@ export interface JobHooks {
   shake(v: number): void;
   say(line: string): void;
   ambush(n: number): void;
+  /** Something good happened: feeds the combo. */
+  beat(n: number): void;
 }
 
 type Result = 0 | 1 | 2;
@@ -225,6 +227,7 @@ export class Jobs {
           live.ring.material = dim;
           live.g.scale.setScalar(0.6);
           k++;
+          self.hooks.beat(1);
           left += o.bank;
           cr.gust = Math.min(1, cr.gust + 0.12);
           if (k >= pts.length) return 1;
@@ -240,16 +243,17 @@ export class Jobs {
   // ---------------------------------------------------------------- the hunt: a gunship genre
   private hunt(c: Craft): Job {
     const N = 8;
-    const drones: { m: THREE.Mesh; hp: number; ang: number; r: number; y: number; fire: number; cx: number; cz: number; sp: number }[] = [];
+    const drones: { m: THREE.Mesh; hp: number; rush: boolean; dive: number; dv: THREE.Vector3 | null; ang: number; r: number; y: number; fire: number; cx: number; cz: number; sp: number }[] = [];
     const body = this.geo(new THREE.OctahedronGeometry(7, 0).scale(1.4, 0.7, 1.4));
     const bm = this.mat(new THREE.MeshStandardMaterial({ color: 0x14141c, emissive: new THREE.Color(0xff3d6e), emissiveIntensity: 0.9, flatShading: true, roughness: 0.5 }));
+    const rm = this.mat(new THREE.MeshStandardMaterial({ color: 0x241208, emissive: new THREE.Color(0xffa21a), emissiveIntensity: 1.3, flatShading: true, roughness: 0.5 }));
     const cx = c.pos.x + Math.sin(c.yaw) * 380;
     const cz = c.pos.z + Math.cos(c.yaw) * 380;
     for (let i = 0; i < N; i++) {
-      const m = this.track(new THREE.Mesh(body, bm));
+      const m = this.track(new THREE.Mesh(body, i >= 5 ? rm : bm));
       const ang = (i / N) * Math.PI * 2;
       const r = rnd(200, 320);
-      drones.push({ m, hp: 2, ang, r, y: gnd(cx, cz) + rnd(50, 130), fire: rnd(1.5, 4), cx, cz, sp: rnd(0.12, 0.26) * (i % 2 ? 1 : -1) });
+      drones.push({ m, hp: i >= 5 ? 1 : 2, rush: i >= 5, dive: 5 + (i - 5) * 3.5, dv: null, ang, r, y: gnd(cx, cz) + rnd(50, 130), fire: rnd(1.5, 4), cx, cz, sp: rnd(0.12, 0.26) * (i % 2 ? 1 : -1) });
     }
     const boltGeo = this.geo(new THREE.SphereGeometry(2.2, 6, 4));
     const mine = this.glow(0x7df9ff, 1);
@@ -267,10 +271,15 @@ export class Jobs {
       bolts.push({ m, v, life: 4, own, tgt });
     };
     const alive = (): number => drones.filter((d) => d.hp > 0).length;
+    const lock = this.track(new THREE.Mesh(this.geo(new THREE.TorusGeometry(10, 0.7, 6, 24)), this.glow(0x7df9ff, 0.9)));
+    lock.visible = false;
+    let lockIdx = -1;
+    let chainN = 0;
+    let chainT = 0;
     return {
       id: "gunship",
       title: "Hunt",
-      line: "Eight drones. Hold F to fire. Their shots can be outflown.",
+      line: "Eight drones. Hold F to fire. The orange ones dive at you.",
       winLine: "Sky clear.",
       loseLine: "They got away.",
       shine: 18,
@@ -289,7 +298,7 @@ export class Jobs {
       },
       urgency: () => Math.max(0, Math.min(1, 1 - left / 20)),
       grade: () => Math.max(0, left) / 70,
-      info: () => `${alive()} left · ${Math.ceil(left)} s`,
+      info: () => `${alive()} left · ${Math.ceil(left)} s${chainN >= 2 ? " · chain x" + chainN : ""}`,
       fire(cr) {
         if (cool > 0) return;
         cool = 0.2;
@@ -308,6 +317,7 @@ export class Jobs {
             best = i;
           }
         });
+        if (lockIdx >= 0) best = lockIdx;
         const from = cr.pos.clone().addScaledVector(cr.fwd, 6);
         const to = best >= 0 ? drones[best].m.position.clone() : cr.pos.clone().addScaledVector(cr.fwd, 400);
         shoot(from, to, 330, true, best);
@@ -317,6 +327,23 @@ export class Jobs {
         cool -= dt;
         drones.forEach((d, i) => {
           if (d.hp <= 0) return;
+          if (d.rush) {
+            d.dive -= dt;
+            if (d.dive <= 0) {
+              if (!d.dv) d.dv = new THREE.Vector3();
+              tmp.copy(cr.pos).sub(d.m.position).normalize().multiplyScalar(112);
+              d.dv.lerp(tmp, 1 - Math.exp(-dt * 2.4));
+              d.m.position.addScaledVector(d.dv, dt);
+              d.m.rotation.y += dt * 9;
+              if (d.m.position.distanceTo(cr.pos) < 9) {
+                self.hooks.hit("drone", d.m.position.x, d.m.position.z);
+                self.bursts.burst(d.m.position.x, d.m.position.y, d.m.position.z, 30, 34, new THREE.Color(0xffa21a));
+                d.hp = 0;
+                d.m.visible = false;
+              }
+              return;
+            }
+          }
           d.cx += (cr.pos.x + cr.fwd.x * 260 - d.cx) * Math.min(1, dt * 0.35);
           d.cz += (cr.pos.z + cr.fwd.z * 260 - d.cz) * Math.min(1, dt * 0.35);
           d.ang += d.sp * dt;
@@ -328,6 +355,27 @@ export class Jobs {
             shoot(d.m.position, cr.pos.clone().addScaledVector(cr.fwd, cr.speed * 0.4), 102, false, -1);
           }
         });
+        chainT -= dt;
+        if (chainT <= 0) chainN = 0;
+        let lb = -1;
+        let ls = 0.3;
+        drones.forEach((d, i) => {
+          if (d.hp <= 0) return;
+          tmp.copy(d.m.position).sub(cr.pos);
+          if (tmp.length() > 800) return;
+          const s = 1 - tmp.normalize().dot(cr.fwd);
+          if (s < ls) {
+            ls = s;
+            lb = i;
+          }
+        });
+        lockIdx = lb;
+        lock.visible = lb >= 0;
+        if (lb >= 0) {
+          lock.position.copy(drones[lb].m.position);
+          lock.lookAt(cr.pos);
+          lock.scale.setScalar(1 + Math.sin(time * 10) * 0.12);
+        }
         for (let i = bolts.length - 1; i >= 0; i--) {
           const b = bolts[i];
           b.life -= dt;
@@ -346,6 +394,10 @@ export class Jobs {
                 if (d.hp <= 0) {
                   d.m.visible = false;
                   self.hooks.shake(0.3);
+                  chainN = chainT > 0 ? chainN + 1 : 1;
+                  chainT = 3;
+                  self.hooks.beat(chainN >= 2 ? 2 : 1);
+                  if (chainN >= 2) self.hooks.say(`Chain x${chainN}`);
                 }
               }
             }
@@ -403,6 +455,9 @@ export class Jobs {
       sentries.push({ g: sg, p: sg.position.clone(), yaw: rnd(0, Math.PI * 2), sp: (i % 2 ? 1 : -1) * rnd(0.6, 0.9) });
     }
     let seen = 0;
+    let decoys = 3;
+    let fireCool = 0;
+    const lures: { p: THREE.Vector3; t: number; m: THREE.Mesh }[] = [];
     let left = 95;
     const self = this;
     return {
@@ -410,17 +465,47 @@ export class Jobs {
       grade: () => Math.max(0, left) / 95,
       urgency: () => Math.max(0, Math.min(1, 1 - left / 18)),
       title: "Heist",
-      line: "Take three tomes. Stay out of the red light. One look and it is over.",
+      line: "Take three tomes. F throws a decoy that draws the lights. One look and it is over.",
       winLine: "Clean.",
       loseLine: "The reading room locked.",
       shine: 20,
       target: () => tomes.find((t) => !t.got)?.p ?? null,
-      info: () => `${tomes.filter((t) => t.got).length}/3 · ${Math.ceil(left)} s${seen > 0.15 ? " · seen" : ""}`,
+      info: () => `${tomes.filter((t) => t.got).length}/3 · ${Math.ceil(left)} s · decoys ${decoys}${seen > 0.15 ? " · seen" : ""}`,
+      fire(cr) {
+        if (decoys <= 0 || fireCool > 0) return;
+        decoys--;
+        fireCool = 1;
+        const p = new THREE.Vector3(cr.pos.x + cr.fwd.x * 150, 0, cr.pos.z + cr.fwd.z * 150);
+        p.y = gnd(p.x, p.z) + 4;
+        const m = self.track(new THREE.Mesh(self.geo(new THREE.SphereGeometry(3, 8, 6)), self.glow(0x9dffd8, 1)));
+        m.position.copy(p);
+        lures.push({ p, t: 4.5, m });
+        self.bursts.burst(p.x, p.y, p.z, 16, 18, new THREE.Color(0x9dffd8));
+        self.hooks.say("Decoy out");
+      },
       update(dt, cr, time) {
         left -= dt;
+        fireCool -= dt;
+        for (const l of lures) {
+          l.t -= dt;
+          l.m.visible = l.t > 0;
+          l.m.scale.setScalar(1 + Math.sin(time * 12) * 0.2);
+        }
         let inCone = false;
         for (const s of sentries) {
-          s.yaw += s.sp * dt;
+          let lure: THREE.Vector3 | null = null;
+          for (const l of lures) {
+            if (l.t > 0 && Math.hypot(l.p.x - s.p.x, l.p.z - s.p.z) < 320) {
+              lure = l.p;
+              break;
+            }
+          }
+          if (lure) {
+            let a = Math.atan2(lure.x - s.p.x, lure.z - s.p.z) - s.yaw;
+            while (a > Math.PI) a -= Math.PI * 2;
+            while (a < -Math.PI) a += Math.PI * 2;
+            s.yaw += Math.sign(a) * Math.min(Math.abs(a), 2.6 * dt);
+          } else s.yaw += s.sp * dt;
           s.g.rotation.y = s.yaw;
           const dx = cr.pos.x - s.p.x;
           const dz = cr.pos.z - s.p.z;

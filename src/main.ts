@@ -11,6 +11,7 @@ import { Jobs } from "./jobs";
 import { VERSES } from "./verses";
 import { Portal } from "./portal";
 import { Police } from "./police";
+import { dailySeed, today, useSlot } from "./save";
 import { disposeTree } from "./dispose";
 import { UPGRADES, aegisRecharge, buy, coolRate, cutRate, gustRate, level, rewindRecharge, rewindSeconds } from "./upgrades";
 import { MARKS } from "./marks";
@@ -59,6 +60,28 @@ let hull = HULL;
 let invulnT = 0;
 let hurtLock = 0;
 let aegis = 1;
+let inDaily = false;
+let combo = 0;
+let comboT = 0;
+const comboMult = (): number => 1 + Math.min(4, Math.floor(combo / 4));
+function bump(n: number): void {
+  const before = comboMult();
+  combo += n;
+  comboT = 6;
+  const now = comboMult();
+  if (now > before) {
+    ui.toast(`Combo x${now}`, 1100);
+    sound.chirp("happy");
+  }
+}
+function share(): void {
+  const gold = Object.values(save.medals).filter((v) => v >= 3).length;
+  const lit = save.lit.slice(0, 6).filter(Boolean).length;
+  const text = `Driftlight · ${save.daily || "journey"}\n${lit}/6 lanterns · ${gold} gold · ${save.marks.length} marks · ${save.stats.deaths ?? 0} falls · ${Math.round(save.time / 60)} min`;
+  const done = (): void => ui.toast("Copied", 1600);
+  if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => ui.toast(text.replace("\n", " · "), 6000));
+  else ui.toast(text.replace("\n", " · "), 6000);
+}
 let anchor: { x: number; y: number; z: number; yaw: number } | null = null;
 let anchorT = 0;
 let missCd = 0;
@@ -123,7 +146,8 @@ let freeze = false;
 
 const ui = new UI(
   {
-    begin: (cont) => begin(cont),
+    begin: (cont, daily) => begin(cont, daily === true),
+    share: () => share(),
     cam: () => cycleCam(),
     sound: () => {
       save.sound = !save.sound;
@@ -143,7 +167,10 @@ const ui = new UI(
       ui.openJournal(save, true);
     },
     rewind: () => rewind(),
-    fire: (on) => (touchFire = on),
+    fire: (on) => {
+      touchFire = on;
+      if (on && jobs.active === "stealth") jobs.fire(craft);
+    },
     choose: (n) => choose(n),
   },
   save,
@@ -164,6 +191,7 @@ window.addEventListener("keydown", (e) => {
     toggleJournal(!journalOpen);
   } else if (e.code === "Escape") toggleJournal(false);
   else if (e.code === "KeyR") rewind();
+  else if (e.code === "KeyF" && jobs.active === "stealth") jobs.fire(craft);
   else if (e.code === "KeyM") {
     save.sound = !save.sound;
     sound.setEnabled(save.sound);
@@ -279,6 +307,7 @@ const hooks: Hooks = {
   },
   spark(chain, place) {
     sound.spark(place, chain);
+    bump(1);
     missions.notify("chain", chain);
     missions.notify("sparks");
     if (chain >= 5 && chain % 5 === 0) ui.toast(`${chain} in a row. ${CHEERS[chain % CHEERS.length]}`, 1500);
@@ -419,6 +448,7 @@ function hurt(_kind: string, fx = 0, fz = 0): void {
   if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
   if (level(save, "aegis") > 0 && aegis >= 1) {
     aegis = 0;
+    combo = Math.floor(combo / 2);
     invulnT = 2.2;
     rig.shake = Math.max(rig.shake, 0.8);
     flashV = Math.max(flashV, 0.5);
@@ -434,6 +464,7 @@ function hurt(_kind: string, fx = 0, fz = 0): void {
     craft.pos.y += 8;
     return;
   }
+  combo = 0;
   hull--;
   invulnT = 1.8;
   rig.shake = Math.max(rig.shake, 0.9);
@@ -484,6 +515,7 @@ function dims_travelling(): boolean {
 function rewind(): void {
   if (!canRewind()) return;
   rewindCharge = 0;
+  combo = 0;
   save.stats.rewind = (save.stats.rewind ?? 0) + 1;
   rewinding = REWIND_S;
   rewindFrom = trail.length - 1;
@@ -602,7 +634,7 @@ const jobs = new Jobs(bursts, {
       if (first) save.sigils.push(id);
       const best = save.medals[id] ?? 0;
       if (medal > best) save.medals[id] = medal;
-      const gain = Math.round(shine * cutRate(level(save, "cut"))) + (first ? 15 : 0);
+      const gain = Math.round(shine * cutRate(level(save, "cut")) * (1 + 0.15 * (comboMult() - 1))) + (first ? 15 : 0);
       save.shine += gain;
       save.stats.dims = (save.stats.dims ?? 0) + 1;
       missions.notify("job");
@@ -628,6 +660,9 @@ const jobs = new Jobs(bursts, {
   say(line) {
     ui.toast(line, 3000);
   },
+  beat(n) {
+    bump(n);
+  },
   ambush(n) {
     hazards.ambush(craft, n);
     sound.hit("warn");
@@ -647,8 +682,19 @@ function choose(n: number): void {
   const i = talkPlace;
   if (i < 0) return;
   const kp = LORE[i].keeper;
+  const boon = n === 0 ? "Three sparks, and a full Aegis" : "25 shine, and Rewind restored";
   ui.say([{ who: kp.name, text: kp.replies[n].reply }, { who: kp.name, text: kp.gift }], () => {
     save.keeper[i] = true;
+    if (n === 0) {
+      const before = save.got[i];
+      save.got[i] = Math.min(NEED[i], save.got[i] + 3);
+      if (before < NEED[i] && save.got[i] >= NEED[i]) hooks.thread(i, "sparks");
+      aegis = 1;
+    } else {
+      save.shine += 25;
+      rewindCharge = 1;
+    }
+    ui.toast(boon, 3200);
     game.talking = false;
     talkPlace = -1;
     rig.focus = null;
@@ -656,11 +702,38 @@ function choose(n: number): void {
   });
 }
 
-function begin(cont: boolean): void {
-  if (!cont) {
-    save = fresh();
+function begin(cont: boolean, daily = false): void {
+  if (daily) {
+    const day = today();
+    useSlot(day);
+    let s = load();
+    if (s.daily !== day) {
+      s = fresh();
+      s.daily = day;
+      s.seed = dailySeed(day);
+      s.sound = save.sound;
+      s.invert = save.invert;
+      s.cam = save.cam;
+    }
+    save = s;
+    inDaily = true;
     game = rebuildGame();
+    cont = save.at !== null;
+  } else {
+    useSlot(null);
+    if (!cont) {
+      const keep = { sound: save.sound, invert: save.invert, cam: save.cam };
+      save = Object.assign(fresh(), keep);
+      game = rebuildGame();
+    } else if (inDaily) {
+      save = load();
+      game = rebuildGame();
+    }
+    inDaily = false;
   }
+  combo = 0;
+  comboT = 0;
+  events.cancel();
   sound.start();
   sound.setEnabled(save.sound);
   scarfReady = false;
@@ -875,6 +948,8 @@ function frameBody(now: number): void {
       trail.push({ x: craft.pos.x, y: craft.pos.y, z: craft.pos.z, yaw: craft.yaw, pitch: craft.pitch, speed: craft.speed });
       if (trail.length > 130) trail.shift();
     }
+    comboT -= dt;
+    if (comboT <= 0) combo = 0;
     rewindCharge = Math.min(1, rewindCharge + dt / rewindRecharge(level(save, "rewind")));
     if (level(save, "aegis") > 0) aegis = Math.min(1, aegis + dt / aegisRecharge(level(save, "aegis")));
     if (playing) {
@@ -914,10 +989,11 @@ function frameBody(now: number): void {
         if (near && near.kind === 2 && !props.collide(craft.pos.x, craft.pos.y, craft.pos.z, 7)) {
           missCd = 2.2;
           save.stats.close = (save.stats.close ?? 0) + 1;
-          save.shine += 1;
+          bump(2);
+          save.shine += comboMult();
           craft.gust = Math.min(1, craft.gust + 0.1);
           sound.chirp("happy");
-          ui.toast("Close · +1", 1100);
+          ui.toast(`Close · +${comboMult()}`, 1100);
         }
       }
       const verdict = police.update(dt, craft, time, nearLit(), sinceBegin < 40 || ending || dead);
@@ -1054,6 +1130,7 @@ function frameBody(now: number): void {
     ui.setGust(craft.gust);
     ui.setHull(hull, HULL);
     ui.setRewind(rewindCharge);
+    ui.setCombo(comboMult(), Math.max(0, comboT) / 6);
     ui.setAegis(aegis, level(save, "aegis"));
     for (const mk of MARKS) {
       if (!save.marks.includes(mk.id) && mk.test(save)) {
@@ -1117,7 +1194,17 @@ function tintWater(ww: readonly number[]): void {
   }
 }
 
+function objective(pi: number): string {
+  if (pi === STILL) return save.ended ? "Fly free" : "Listen";
+  if (save.lit[pi]) return "Lantern lit. Take a job or a portal";
+  if (save.got[pi] < NEED[pi]) return `Gather sparks · ${NEED[pi] - save.got[pi]} to go`;
+  if (!save.gates[pi]) return "Fly the lit rings";
+  if (!save.keeper[pi]) return "Find the keeper";
+  return "Fly to the lantern";
+}
+
 function refreshHud(pi: number): void {
+  ui.setObjective(objective(pi));
   const rows: { label: string; value: string; done: boolean }[] = [];
   const markers: Marker[] = [];
   const bear = (x: number, z: number): number => -angDiff(Math.atan2(x - craft.pos.x, z - craft.pos.z), craft.yaw);
