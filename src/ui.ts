@@ -8,6 +8,7 @@ import { gigText } from "./missions";
 import { UPGRADES, level, price } from "./upgrades";
 import { MARKS } from "./marks";
 import { JOB_NAMES } from "./verses";
+import { CONTROLS, DANGERS } from "./cause";
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector(sel) as T;
 
@@ -28,6 +29,8 @@ export interface Marker {
   label: string;
   /** Radians the target lies left (-) or right (+) of the heading. */
   bearing: number;
+  /** The next thing to do. */
+  hot?: boolean;
 }
 
 const lineTime = (t: string): number => 2.0 + 0.3 * t.split(/\s+/).length;
@@ -240,11 +243,11 @@ export class UI {
   }
 
   /** Game over: shown in the style of the world you fell in. */
-  showOver(place: number, lines: string[], retry: () => void, rewind: (() => void) | null = null): void {
+  showOver(place: number, lines: string[], retry: () => void, rewind: (() => void) | null = null, why: { what: string; tip: string } | null = null): void {
     const p = PLACES[place];
     this.overEl.className = `over on t-${p.id}`;
     this.overEl.style.setProperty("--ac", p.accent);
-    this.overEl.innerHTML = `<div class="ov"><h2>Game over</h2><p>${lines.join("<br>")}</p><div class="ob"><button class="btn" id="ov-r">Back in</button>${rewind ? '<button class="btn" id="ov-w">Rewind · R</button>' : ""}</div></div>`;
+    this.overEl.innerHTML = `<div class="ov"><h2>Game over</h2>${why ? `<p class="why"><b>${why.what}</b>${why.tip}</p>` : ""}<p>${lines.join("<br>")}</p><div class="ob"><button class="btn" id="ov-r">Back in</button>${rewind ? '<button class="btn" id="ov-w">Rewind · R</button>' : ""}</div>${rewind ? '<p class="ovh">Rewind undoes the last seconds. It recharges while you fly.</p>' : ""}</div>`;
     if (rewind)
       $("#ov-w").addEventListener("click", () => {
         this.hideOver();
@@ -296,6 +299,7 @@ export class UI {
       const c = Math.max(-1, Math.min(1, a / (Math.PI / 2)));
       el.style.left = `${50 + c * 48}%`;
       el.classList.toggle("off", off);
+      el.classList.toggle("hot", m.hot === true);
     }
     for (const [k, el] of this.markers) if (!seen.has(k)) {
       el.remove();
@@ -446,7 +450,7 @@ export class UI {
       const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until six lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
       return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div><ul>${items.join("")}</ul></div>`;
     });
-    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><button class="btn jshare" id="jsh">Share</button><h2>Journal</h2><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
+    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><button class="btn jshare" id="jsh">Share</button><h2>Journal</h2><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop jguide"><h3>Field guide</h3>${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
       const l = level(save, u.id);
       const p = price(save, u.id);
       return `<div class="up"><b>${u.name}</b><small>${u.text} Now ${u.note[l]}${p !== null ? ", next " + u.note[l + 1] : ""}</small><span class="lv">${"●".repeat(l)}${"○".repeat(u.cost.length - l)}</span>${p === null ? '<em>Full</em>' : `<button class="btn" data-up="${u.id}" ${save.shine < p ? "disabled" : ""}>${p} shine</button>`}</div>`;

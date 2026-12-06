@@ -11,6 +11,7 @@ import { Jobs } from "./jobs";
 import { VERSES } from "./verses";
 import { Portal } from "./portal";
 import { Police } from "./police";
+import { causeOf } from "./cause";
 import { dailySeed, today, useSlot } from "./save";
 import { disposeTree } from "./dispose";
 import { UPGRADES, aegisRecharge, buy, coolRate, cutRate, gustRate, level, rewindRecharge, rewindSeconds } from "./upgrades";
@@ -444,7 +445,8 @@ function heal(n: number): void {
   ui.setHull(hull, HULL);
 }
 
-function hurt(_kind: string, fx = 0, fz = 0): void {
+let lastKind = "";
+function hurt(kind: string, fx = 0, fz = 0): void {
   if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
   if (level(save, "aegis") > 0 && aegis >= 1) {
     aegis = 0;
@@ -454,7 +456,7 @@ function hurt(_kind: string, fx = 0, fz = 0): void {
     flashV = Math.max(flashV, 0.5);
     sound.hit("warn");
     wick.set("hurt", 1.2);
-    ui.toast("Aegis broke", 1800);
+    ui.toast(`Aegis broke · ${causeOf(kind).what.toLowerCase()}`, 2400);
     bursts.burst(craft.pos.x, craft.pos.y, craft.pos.z, 30, 36, new THREE.Color(0x9dffd8));
     const ax = craft.pos.x - fx;
     const az = craft.pos.z - fz;
@@ -464,6 +466,7 @@ function hurt(_kind: string, fx = 0, fz = 0): void {
     craft.pos.y += 8;
     return;
   }
+  lastKind = kind;
   combo = 0;
   hull--;
   invulnT = 1.8;
@@ -492,13 +495,14 @@ function die(): void {
   wick.set("hurt", 99);
   events.cancel();
   jobs.cancel();
+  ui.say([]);
   ui.setBanner(null);
   store(save);
 }
 
 function showGameOver(): void {
   const sparks = save.got.reduce((a, b) => a + b, 0);
-  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit`, `${save.shine} shine kept`], respawn, canRewind() ? rewind : null);
+  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit`, `${save.shine} shine kept`], respawn, canRewind() ? rewind : null, causeOf(lastKind));
 }
 
 /** Time runs backwards for a moment: the last seconds replay in reverse and whatever was hunting you is undone. */
@@ -1165,12 +1169,7 @@ function frameBody(now: number): void {
     save.at = { x: craft.pos.x, y: craft.pos.y, z: craft.pos.z, yaw: craft.yaw };
     store(save);
   }
-  // Hints in the first minute, only once.
-  if (playing && hintStage < 3 && !ui.speaking) {
-    if (hintStage === 0 && sinceBegin > 7) (ui.hint(HINTS.steer, 5000), (hintStage = 1));
-    else if (hintStage === 1 && sinceBegin > 17) (ui.hint(HINTS.boost, 5000), (hintStage = 2));
-    else if (hintStage === 2 && sinceBegin > 28) (ui.hint("Sparks hang in the air. Gates are lit rings. Keepers wait for you.", 6000), (hintStage = 3));
-  }
+  coach(dt);
   if (ending) updateEnding(dt);
   flashV = Math.max(0, flashV - dt * 1.4);
   post.render(scene, rig.cam, time, env.style, { flash: flashV, fade: fadeV });
@@ -1211,6 +1210,50 @@ function objective(pi: number): string {
   return "Fly to the lantern";
 }
 
+const taught = new Set<string>(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem("driftlight.taught") ?? "[]") as string[];
+    } catch {
+      return [];
+    }
+  })(),
+);
+let coachGap = 0;
+const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
+function learn(id: string): void {
+  if (taught.has(id)) return;
+  taught.add(id);
+  try {
+    localStorage.setItem("driftlight.taught", JSON.stringify([...taught]));
+  } catch {
+    /* private mode */
+  }
+}
+function teach(id: string, text: string, ms = 6500): void {
+  if (taught.has(id)) return;
+  learn(id);
+  ui.hint(text, ms);
+  coachGap = ms / 1000 + 2.5;
+}
+/** One short lesson at the moment it matters. Each is shown once, ever. */
+function coach(dt: number): void {
+  if (!playing) return;
+  if (Math.abs(input.steer) > 0.3) learn("steer");
+  if (input.boost) learn("boost");
+  coachGap -= dt;
+  if (dead || ui.speaking || jobs.active || coachGap > 0 || sinceBegin < 3) return;
+  const near2 = (x: number, z: number): number => Math.hypot(x - craft.pos.x, z - craft.pos.z);
+  if (!taught.has("steer") && sinceBegin > 4) return teach("steer", coarse ? "Drag to steer. Drag up to dive for speed." : "Move the mouse or press A D to steer. W dives for speed.");
+  if (nearD < 210) return teach("solid", "Towers and buildings end the run. Steer around them. Trees and posts only break.", 7500);
+  if (hazards.nearestAhead(craft) < 260) return teach("hazard", "Spikes, mines and light curtains end the run. Go around.", 7000);
+  if (police.stars >= 1) return teach("warden", "Wardens chase when you smash things. Outrun them, or sit in a lit lantern's glow.", 7500);
+  if (!taught.has("boost") && sinceBegin > 14) return teach("boost", coarse ? "Hold Gust to burst forward." : "Hold Space to gust. Sparks refill it.");
+  if (sinceBegin > 24) return teach("spark", `Fly through the glowing sparks. ${NEED[Math.min(dominant(w), 5)]} light the lantern.`);
+  for (const q of quests) if (near2(q.x, q.z) < 520) return teach("stone", "The beam stone hands out jobs. Fly into it.", 7000);
+  for (const g of gates) if (near2(g.x, g.z) < 520) return teach("portal", "Portals cross into other worlds. Fly through.", 7000);
+}
+
 function refreshHud(pi: number): void {
   ui.setObjective(objective(pi));
   const rows: { label: string; value: string; done: boolean }[] = [];
@@ -1220,15 +1263,19 @@ function refreshHud(pi: number): void {
     rows.push({ label: "sparks", value: `${Math.min(save.got[pi], NEED[pi])}/${NEED[pi]}`, done: save.got[pi] >= NEED[pi] });
     rows.push({ label: "course", value: save.gates[pi] ? "done" : `${game.gateProgress()}/${GATES}`, done: save.gates[pi] });
     rows.push({ label: LORE[pi].keeper.name, value: save.keeper[pi] ? "heard" : "find", done: save.keeper[pi] });
+    const sparksDone = save.got[pi] >= NEED[pi];
+    const courseHot = sparksDone && !save.gates[pi];
+    const keeperHot = sparksDone && save.gates[pi] && !save.keeper[pi];
+    const lanternHot = sparksDone && save.gates[pi] && save.keeper[pi] && !save.lit[pi];
     if (!save.keeper[pi]) {
       const k = keeperPos(pi);
-      markers.push({ label: "Keeper", bearing: bear(k.x, k.z) });
+      markers.push({ label: "Keeper", bearing: bear(k.x, k.z), hot: keeperHot });
     }
     const g = game.gatePos();
-    if (g && !save.gates[pi]) markers.push({ label: game.gateProgress() === 0 ? "Course" : "Gate", bearing: bear(g.x, g.z) });
+    if (g && !save.gates[pi]) markers.push({ label: game.gateProgress() === 0 ? "Course" : "Gate", bearing: bear(g.x, g.z), hot: courseHot });
     if (!save.lit[pi]) {
       const b = beaconPos(pi);
-      markers.push({ label: "Lantern", bearing: bear(b.x, b.z) });
+      markers.push({ label: "Lantern", bearing: bear(b.x, b.z), hot: lanternHot });
     }
   } else {
     rows.push({ label: "lanterns", value: `${game.litCount()}/6`, done: game.litCount() >= 6 });

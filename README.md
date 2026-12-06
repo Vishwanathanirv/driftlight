@@ -44,6 +44,10 @@ Heat comes from smashing things and from failed jobs. Each star sends two Warden
 
 Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quick and Deep Rewind, Gust Tank, Cool Head, Courier's Cut. You start with a first-level Aegis. Jobs pay bronze, silver or gold by how much time you leave. Fourteen marks reward things worth doing. Skimming past solid things pays a little and refills the gust. Lanterns and portals set your respawn point.
 
+## Learning to play
+
+No tutorial screen. Short lessons appear once, at the moment they matter: steering, gust, solid things, hazards, Wardens, job stones, portals. The compass highlights the next step. The game-over screen names what ended the run and how to avoid it. The journal holds a field guide with every key and danger.
+
 ## More jobs
 
 - Cipher (puzzle): watch the rings light up, fly them in the same order. Wrong order costs time.

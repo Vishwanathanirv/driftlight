@@ -82,3 +82,14 @@ describe("daily journey", () => {
     expect(s.seed).toBe(1_900_000_000);
   });
 });
+
+import { CAUSES, causeOf } from "../src/cause";
+describe("game over reasons", () => {
+  it("explains every lethal kind", () => {
+    for (const k of ["spire", "orbit", "mine", "curtain", "wall", "hush", "caught", "drone", "bolt", "light", "colossus", "champion"]) {
+      expect(CAUSES[k].what.length).toBeGreaterThan(5);
+      expect(CAUSES[k].tip.length).toBeGreaterThan(5);
+    }
+    expect(causeOf("nope").what).toBeTruthy();
+  });
+});

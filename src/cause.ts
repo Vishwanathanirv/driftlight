@@ -1,0 +1,38 @@
+/** Why a run ended, and what to do about it. One line each. */
+export interface Cause {
+  what: string;
+  tip: string;
+}
+
+export const CAUSES: Record<string, Cause> = {
+  spire: { what: "You hit a spire", tip: "Spires rise from the ground. Fly over or around them." },
+  orbit: { what: "Orbiting spikes got you", tip: "They circle a point. Wait for the gap." },
+  mine: { what: "A mine caught you", tip: "Mines drift toward you. Keep moving, never hover." },
+  curtain: { what: "You crossed a light curtain", tip: "Curtains blink. Cross when they go dark." },
+  wall: { what: "You hit something solid", tip: "Towers, buildings and crystals are solid. Trees and posts only break." },
+  hush: { what: "The Hush reached you", tip: "It comes when you linger. Keep flying, or rest in a lit lantern's glow." },
+  caught: { what: "The Wardens caught you", tip: "Smashing things raises heat. Outrun them or shelter by a lit lantern." },
+  drone: { what: "A drone hit you", tip: "Turn away from them. The orange ones dive." },
+  bolt: { what: "A drone shot you", tip: "Shots are aimed ahead of you. Change direction." },
+  light: { what: "The searchlight saw you", tip: "Stay out of the red cones. F throws a decoy." },
+  colossus: { what: "The Colossus caught you", tip: "Never stop. Keep your speed up." },
+  champion: { what: "The champion's dash hit you", tip: "Sidestep when it flashes." },
+};
+
+export const causeOf = (kind: string): Cause => CAUSES[kind] ?? { what: "The run ended", tip: "Steer clear of whatever glows red." };
+
+/** Field guide rows: what each key does, per craft. */
+export const CONTROLS: { craft: string; keys: string }[] = [
+  { craft: "Flight", keys: "Mouse or A D steer · W dive · S climb · Space gust · Shift slow" },
+  { craft: "Racing, Courier, Escape", keys: "W throttle · S brake · A D steer · Space gust" },
+  { craft: "Gunship", keys: "Steer as flight · F fire (locks the nearest) · Space gust" },
+  { craft: "Stealth", keys: "A D steer · Shift crawl · F decoy" },
+  { craft: "Any world", keys: "R rewind · C camera · J journal · M sound" },
+];
+
+export const DANGERS: string[] = [
+  "Solid: towers, buildings, crystals, spires",
+  "Moving: mines, orbiting spikes, light curtains",
+  "Hunters: Wardens, drones, the Hush, the Colossus",
+  "Breakable: trees, posts. They slow you and raise heat",
+];
