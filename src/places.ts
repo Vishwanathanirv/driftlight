@@ -1,0 +1,295 @@
+import { clamp, fbm, hash2, ridge, smooth } from "./math";
+
+/** How the picture is treated in a place: the post pass blends these by how much of the place you are in. */
+export interface Style {
+  /** Pixel block size in screen pixels (1 = none). */
+  pixel: number;
+  /** Colour levels per channel (0 = none). */
+  levels: number;
+  outline: number;
+  hatch: number;
+  chroma: number;
+  bloom: number;
+  grain: number;
+  glitch: number;
+  scan: number;
+  /** Hand-drawn boil: the picture wobbles at a few frames a second. */
+  boil: number;
+  sat: number;
+  contrast: number;
+  tint: [number, number, number];
+  vignette: number;
+}
+
+export type Motion = "stop" | "sway" | "tick" | "wobble" | "glitch" | "breathe" | "still";
+
+export interface Place {
+  id: string;
+  name: string;
+  /** One line shown when you arrive. */
+  line: string;
+  x: number;
+  z: number;
+  /** Sky: top, middle, horizon. */
+  sky: [number, number, number];
+  fog: number;
+  fogFar: number;
+  /** Ground colours: low, high, steep. */
+  ground: [number, number, number];
+  sun: number;
+  sunPower: number;
+  hemiSky: number;
+  hemiGround: number;
+  accent: string;
+  style: Style;
+  motion: Motion;
+  /** How the air behaves: gravity share, gusting. */
+  air: { pull: number; gust: number };
+  /** Music: root note (Hz), scale in semitones, oscillator shape. */
+  music: { root: number; scale: number[]; wave: OscillatorType };
+  /** Frames per second of the place's own animation (0 = smooth). */
+  fps: number;
+}
+
+const RING = 3600;
+const at = (i: number): [number, number] => {
+  const a = (i * Math.PI) / 3 - Math.PI / 2;
+  return [Math.cos(a) * RING, Math.sin(a) * RING];
+};
+
+const base: Style = { pixel: 1, levels: 0, outline: 0, hatch: 0, chroma: 0, bloom: 0.25, grain: 0.03, glitch: 0, scan: 0, boil: 0, sat: 1, contrast: 1, tint: [1, 1, 1], vignette: 0.25 };
+const st = (o: Partial<Style>): Style => ({ ...base, ...o });
+
+export const PLACES: readonly Place[] = [
+  {
+    id: "paper",
+    name: "The Paper Shallows",
+    line: "Everything here was folded by someone patient.",
+    x: at(0)[0],
+    z: at(0)[1],
+    sky: [0xcfd8e8, 0xf0e4cf, 0xfff3d8],
+    fog: 0xf3e8d2,
+    fogFar: 1500,
+    ground: [0xd7c8a2, 0xeee5cc, 0xb39d72],
+    sun: 0xfff1d0,
+    sunPower: 2.3,
+    hemiSky: 0xf5ecdc,
+    hemiGround: 0xb9a98c,
+    accent: "#e2553d",
+    style: st({ levels: 6, outline: 0.9, grain: 0.09, boil: 1, sat: 0.92, contrast: 1.05, tint: [1.04, 1.0, 0.94], bloom: 0.12 }),
+    motion: "stop",
+    air: { pull: 1, gust: 0.2 },
+    music: { root: 196, scale: [0, 2, 4, 7, 9], wave: "triangle" },
+    fps: 8,
+  },
+  {
+    id: "marsh",
+    name: "The Lantern Marsh",
+    line: "The dark here is warm, and it hums.",
+    x: at(1)[0],
+    z: at(1)[1],
+    sky: [0x06101c, 0x0d2a2c, 0x1d4a3e],
+    fog: 0x0c2a2a,
+    fogFar: 900,
+    ground: [0x1a5a46, 0x3f8a5c, 0x103a30],
+    sun: 0x9fe0c0,
+    sunPower: 0.9,
+    hemiSky: 0x3a8a78,
+    hemiGround: 0x0a1a1a,
+    accent: "#7dffc2",
+    style: st({ bloom: 1.25, grain: 0.07, sat: 1.25, contrast: 0.92, tint: [0.92, 1.05, 1.02], vignette: 0.45 }),
+    motion: "wobble",
+    air: { pull: 0.7, gust: 0.1 },
+    music: { root: 98, scale: [0, 2, 4, 6, 7, 11], wave: "sine" },
+    fps: 0,
+  },
+  {
+    id: "glass",
+    name: "The Glass Orchard",
+    line: "Everything blooms once and keeps it forever.",
+    x: at(2)[0],
+    z: at(2)[1],
+    sky: [0x1a1b4a, 0x6a5cc0, 0xf0b8e0],
+    fog: 0x8f7ad0,
+    fogFar: 1700,
+    ground: [0x5a4fa8, 0xc6b8ff, 0x3a2f78],
+    sun: 0xffe0f4,
+    sunPower: 2.6,
+    hemiSky: 0xb9a8ff,
+    hemiGround: 0x4a3a90,
+    accent: "#ffb6f0",
+    style: st({ chroma: 1, bloom: 0.9, sat: 1.2, contrast: 1.08, grain: 0.015, tint: [1.0, 0.97, 1.08] }),
+    motion: "breathe",
+    air: { pull: 0.9, gust: 0.5 },
+    music: { root: 220, scale: [0, 4, 7, 11, 14], wave: "sine" },
+    fps: 0,
+  },
+  {
+    id: "salt",
+    name: "The Salt Library",
+    line: "Every book is true on exactly one page.",
+    x: at(3)[0],
+    z: at(3)[1],
+    sky: [0x2b2a30, 0xb09a78, 0xf0dfba],
+    fog: 0xcdb892,
+    fogFar: 1300,
+    ground: [0xd0c09c, 0xeadfc2, 0x8a7656],
+    sun: 0xffd9a0,
+    sunPower: 2.4,
+    hemiSky: 0xe0cfa8,
+    hemiGround: 0x6a5a40,
+    accent: "#f0c674",
+    style: st({ hatch: 1, grain: 0.05, sat: 0.55, contrast: 1.18, tint: [1.06, 0.99, 0.86], vignette: 0.5, bloom: 0.1 }),
+    motion: "sway",
+    air: { pull: 1.05, gust: 0.15 },
+    music: { root: 146.8, scale: [0, 2, 3, 5, 7, 9, 10], wave: "sawtooth" },
+    fps: 0,
+  },
+  {
+    id: "clock",
+    name: "The Clockwork Reach",
+    line: "Time is made here and shipped out.",
+    x: at(4)[0],
+    z: at(4)[1],
+    sky: [0x2a1a10, 0x8a5a2a, 0xe8b868],
+    fog: 0x9a6a38,
+    fogFar: 1400,
+    ground: [0x6a4a2a, 0xb98a48, 0x3a2a18],
+    sun: 0xffc880,
+    sunPower: 2.2,
+    hemiSky: 0xd9a868,
+    hemiGround: 0x3a2814,
+    accent: "#ffcf5a",
+    style: st({ pixel: 3, levels: 5, outline: 0.5, grain: 0.02, sat: 0.9, contrast: 1.15, tint: [1.08, 0.98, 0.82], bloom: 0.25 }),
+    motion: "tick",
+    air: { pull: 1.15, gust: 0.35 },
+    music: { root: 130.8, scale: [0, 3, 5, 7, 10], wave: "square" },
+    fps: 12,
+  },
+  {
+    id: "neon",
+    name: "The Neon Rain",
+    line: "It has been raining since someone said later.",
+    x: at(5)[0],
+    z: at(5)[1],
+    sky: [0x05020c, 0x1c0a34, 0x5a1a58],
+    fog: 0x1a0c30,
+    fogFar: 1100,
+    ground: [0x120a22, 0x2a1850, 0x080414],
+    sun: 0xff5fd0,
+    sunPower: 1.2,
+    hemiSky: 0x6a3aa8,
+    hemiGround: 0x0a0418,
+    accent: "#35f0ff",
+    style: st({ chroma: 0.8, bloom: 1.5, scan: 1, glitch: 1, sat: 1.35, contrast: 1.2, grain: 0.05, tint: [1.02, 0.96, 1.12], vignette: 0.55 }),
+    motion: "glitch",
+    air: { pull: 1.2, gust: 0.7 },
+    music: { root: 110, scale: [0, 3, 7, 10, 14], wave: "sawtooth" },
+    fps: 24,
+  },
+  {
+    id: "still",
+    name: "The Still Point",
+    line: "Where the weather stops to think.",
+    x: 0,
+    z: 0,
+    sky: [0x0a0c10, 0x242a34, 0x8a93a2],
+    fog: 0x6a7280,
+    fogFar: 2000,
+    ground: [0x2a2f38, 0xd9dde4, 0x161a20],
+    sun: 0xffffff,
+    sunPower: 2.0,
+    hemiSky: 0x9aa4b4,
+    hemiGround: 0x20242c,
+    accent: "#ffffff",
+    style: st({ levels: 4, outline: 0.7, grain: 0.0, sat: 0.0, contrast: 1.12, bloom: 0.4, vignette: 0.7 }),
+    motion: "still",
+    air: { pull: 0.8, gust: 0 },
+    music: { root: 82.4, scale: [0, 7, 12, 19], wave: "sine" },
+    fps: 0,
+  },
+];
+
+export const PLACE_COUNT = PLACES.length;
+export const STILL = 6;
+export const WORLD_R = 6400;
+const SOFT = 380;
+
+/** How much of each place a point belongs to: they sum to one and melt across about a kilometre. */
+export function weights(x: number, z: number, out: number[] = new Array(PLACE_COUNT).fill(0)): number[] {
+  let dmin = Infinity;
+  for (let i = 0; i < PLACE_COUNT; i++) {
+    const p = PLACES[i];
+    // The Still Point is a smaller island of its own.
+    const d = Math.hypot(x - p.x, z - p.z) * (i === STILL ? 1.18 : 1);
+    out[i] = d;
+    if (d < dmin) dmin = d;
+  }
+  let sum = 0;
+  for (let i = 0; i < PLACE_COUNT; i++) {
+    out[i] = Math.exp(-(out[i] - dmin) / SOFT);
+    sum += out[i];
+  }
+  for (let i = 0; i < PLACE_COUNT; i++) out[i] /= sum;
+  return out;
+}
+
+export function dominant(w: readonly number[]): number {
+  let b = 0;
+  for (let i = 1; i < w.length; i++) if (w[i] > w[b]) b = i;
+  return b;
+}
+
+const terrace = (n: number, steps: number, round: number): number => {
+  const t = n * steps;
+  const s = Math.floor(t);
+  return s + smooth((t - s - (1 - round) / 2) / round);
+};
+
+/** The height of one place's own ground. */
+export function placeHeight(i: number, x: number, z: number): number {
+  switch (i) {
+    case 0:
+      return terrace(fbm(x / 650, z / 650, 4, 3), 7, 0.45) * 9.5 - 15;
+    case 1: {
+      const pools = fbm(x / 430 + 9, z / 430, 3, 5);
+      return 6 + 20 * fbm(x / 260, z / 260, 4, 7) - (pools < 0.44 ? (0.44 - pools) * 95 : 0);
+    }
+    case 2: {
+      const r = ridge(x / 620, z / 620, 4, 11);
+      return 8 + 170 * Math.pow(r, 2.2) + 12 * fbm(x / 140, z / 140, 3, 13);
+    }
+    case 3:
+      return 7 + 9 * fbm(x / 340, z / 340, 3, 19) + 3 * fbm(x / 60, z / 60, 2, 23);
+    case 4:
+      return 6 + terrace(fbm(x / 520, z / 520, 4, 29), 5, 0.3) * 24;
+    case 5: {
+      const bx = Math.floor(x / 220);
+      const bz = Math.floor(z / 220);
+      const dx = Math.abs(((x % 220) + 220) % 220 - 110);
+      const dz = Math.abs(((z % 220) + 220) % 220 - 110);
+      const edge = Math.min(110 - dx, 110 - dz);
+      const canal = 1 - smooth(edge / 22);
+      return 15 + 9 * hash2(bx, bz, 31) - 26 * canal;
+    }
+    default: {
+      const r = Math.hypot(x, z);
+      return 4 + 78 * Math.exp(-Math.pow(r / 640, 2)) + 3 * fbm(x / 120, z / 120, 2, 37);
+    }
+  }
+}
+
+const W = new Array(PLACE_COUNT).fill(0);
+/** Ground height at a point, melting between places. Not safe to call re-entrantly with W. */
+export function groundHeight(x: number, z: number): number {
+  weights(x, z, W);
+  let h = 0;
+  for (let i = 0; i < PLACE_COUNT; i++) if (W[i] > 0.004) h += W[i] * placeHeight(i, x, z);
+  // Past the edge of the world the land sinks into the sea.
+  const r = Math.hypot(x, z);
+  if (r > WORLD_R - 500) h -= (clamp((r - (WORLD_R - 500)) / 600, 0, 1)) * 60;
+  return h;
+}
+
+export const SEA = 0;
+export const clampWorld = (v: number): number => clamp(v, -WORLD_R, WORLD_R);

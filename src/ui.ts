@@ -1,0 +1,316 @@
+import "./style.css";
+import { PLACES, PLACE_COUNT } from "./places";
+import { LORE, type Reply } from "./story";
+import type { Save } from "./save";
+import { CAMERAS } from "./craft";
+import { NEED } from "./game";
+
+const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector(sel) as T;
+
+export interface UIHandlers {
+  begin(cont: boolean): void;
+  cam(): void;
+  sound(): void;
+  journal(open: boolean): void;
+  boost(on: boolean): void;
+  choose(n: number): void;
+}
+
+export interface Marker {
+  label: string;
+  /** Radians the target lies left (-) or right (+) of the heading. */
+  bearing: number;
+}
+
+const lineTime = (t: string): number => 2.0 + 0.3 * t.split(/\s+/).length;
+
+/** All the words and panels. Each place gets its own way of showing a title or a find. */
+export class UI {
+  private root: HTMLElement;
+  private cap: HTMLElement;
+  private choices: HTMLElement;
+  private toastEl: HTMLElement;
+  private hintEl: HTMLElement;
+  private ptitle: HTMLElement;
+  private card: HTMLElement;
+  private journalEl: HTMLElement;
+  private compass: HTMLElement;
+  private quests: HTMLElement;
+  private pips: HTMLElement;
+  private gust: HTMLElement;
+  private placeName: HTMLElement;
+  private title: HTMLElement;
+  private hud: HTMLElement;
+  private fadeEl: HTMLElement;
+  private queue: { who: string; text: string; done?: () => void }[] = [];
+  private cur: { done?: () => void } | null = null;
+  private capLeft = 0;
+  private markers = new Map<string, HTMLElement>();
+  private nChoices = 0;
+  busy = false;
+
+  constructor(private h: UIHandlers, save: Save) {
+    this.root = $("#ui");
+    this.root.innerHTML = `
+      <div class="hud hide" id="hud">
+        <div class="place"><b id="pname"></b><div class="pips" id="pips"></div><div class="quests" id="quests"></div></div>
+        <div class="compass" id="compass"></div>
+        <div class="tools"><button class="btn" id="b-cam">Camera</button><button class="btn" id="b-j">Journal</button><button class="btn" id="b-snd">Sound</button></div>
+        <div class="gust" id="gust"><i></i></div>
+        <div class="touch"><button class="btn" id="b-boost">Gust</button></div>
+      </div>
+      <p class="caption" id="cap" aria-live="polite"></p>
+      <div class="choices" id="choices"></div>
+      <p class="hint" id="hint"></p>
+      <p class="toast" id="toast"></p>
+      <div class="ptitle" id="ptitle"><h2></h2><p></p></div>
+      <div class="card" id="card"><small></small><h3></h3><p></p></div>
+      <div class="journal" id="journal"></div>
+      <div class="fade" id="fade"></div>
+      <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Seven worlds. Six lanterns. No game over.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
+    this.cap = $("#cap");
+    this.choices = $("#choices");
+    this.toastEl = $("#toast");
+    this.hintEl = $("#hint");
+    this.ptitle = $("#ptitle");
+    this.card = $("#card");
+    this.journalEl = $("#journal");
+    this.compass = $("#compass");
+    this.quests = $("#quests");
+    this.pips = $("#pips");
+    this.gust = $("#gust");
+    this.placeName = $("#pname");
+    this.title = $("#title");
+    this.hud = $("#hud");
+    this.fadeEl = $("#fade");
+    const started = save.intro || save.taken.length > 0;
+    const tb = $("#tbtns");
+    const mk = (label: string, cont: boolean): void => {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = label;
+      b.addEventListener("click", () => h.begin(cont));
+      tb.append(b);
+    };
+    mk(started ? "Continue" : "Begin", true);
+    if (started) mk("New journey", false);
+    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>On a phone: drag to steer.";
+    for (let i = 0; i < 6; i++) this.pips.append(document.createElement("i"));
+    $("#b-cam").addEventListener("click", () => h.cam());
+    $("#b-snd").addEventListener("click", () => h.sound());
+    $("#b-j").addEventListener("click", () => h.journal(true));
+    const bb = $("#b-boost");
+    bb.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      h.boost(true);
+    });
+    const up = (): void => h.boost(false);
+    bb.addEventListener("pointerup", up);
+    bb.addEventListener("pointercancel", up);
+    bb.addEventListener("pointerleave", up);
+  }
+
+  hideTitle(): void {
+    this.title.classList.add("hide");
+    this.hud.classList.remove("hide");
+    window.setTimeout(() => (this.title.style.display = "none"), 1500);
+  }
+
+  setAccent(c: string): void {
+    this.root.style.setProperty("--ac", c);
+  }
+
+  setPlaceName(i: number): void {
+    this.placeName.textContent = PLACES[i].name.replace(/^The /, "");
+  }
+
+  setLit(lit: boolean[]): void {
+    [...this.pips.children].forEach((p, i) => p.classList.toggle("on", !!lit[i]));
+  }
+
+  setGust(v: number): void {
+    ($("i", this.gust) as HTMLElement).style.width = `${Math.round(v * 100)}%`;
+    this.gust.classList.toggle("low", v < 0.12);
+  }
+
+  setQuests(rows: { label: string; value: string; done: boolean }[]): void {
+    const html = rows.map((r) => `<div class="${r.done ? "done" : ""}"><span>${r.value}</span>${r.label}</div>`).join("");
+    if (this.quests.innerHTML !== html) this.quests.innerHTML = html;
+  }
+
+  setMarkers(ms: Marker[]): void {
+    const seen = new Set<string>();
+    for (const m of ms) {
+      seen.add(m.label);
+      let el = this.markers.get(m.label);
+      if (!el) {
+        el = document.createElement("span");
+        el.className = "mk";
+        el.textContent = m.label;
+        this.compass.append(el);
+        this.markers.set(m.label, el);
+      }
+      const a = Math.atan2(Math.sin(m.bearing), Math.cos(m.bearing));
+      const off = Math.abs(a) > Math.PI / 2;
+      const c = Math.max(-1, Math.min(1, a / (Math.PI / 2)));
+      el.style.left = `${50 + c * 48}%`;
+      el.classList.toggle("off", off);
+    }
+    for (const [k, el] of this.markers) if (!seen.has(k)) {
+      el.remove();
+      this.markers.delete(k);
+    }
+  }
+
+  setCamLabel(mode: string): void {
+    $("#b-cam").textContent = `Camera · ${mode}`;
+  }
+
+  setSound(on: boolean): void {
+    $("#b-snd").textContent = on ? "Sound on" : "Sound off";
+  }
+
+  toast(text: string, ms = 2600): void {
+    this.toastEl.textContent = text;
+    this.toastEl.classList.add("on");
+    this.later(() => this.toastEl.classList.remove("on"), ms);
+  }
+
+  hint(text: string, ms = 4200): void {
+    this.hintEl.textContent = text;
+    this.hintEl.classList.add("on");
+    this.later(() => this.hintEl.classList.remove("on"), ms);
+  }
+
+  private later(fn: () => void, ms: number): void {
+    window.setTimeout(fn, ms);
+  }
+
+  /** Big place title, animated in that place's own way. */
+  placeTitle(i: number): void {
+    const p = PLACES[i];
+    this.ptitle.className = "ptitle";
+    $("h2", this.ptitle).textContent = p.name;
+    $("p", this.ptitle).textContent = p.line;
+    void this.ptitle.offsetWidth;
+    this.ptitle.classList.add(`t-${p.id}`, "on");
+    this.setAccent(p.accent);
+  }
+
+  discover(i: number, k: number): void {
+    const l = LORE[i].landmarks[k];
+    this.card.className = `card t-${PLACES[i].id}`;
+    $("small", this.card).textContent = `Found · ${PLACES[i].name.replace(/^The /, "")}`;
+    $("h3", this.card).textContent = l.title;
+    $("p", this.card).textContent = l.text;
+    void this.card.offsetWidth;
+    this.card.classList.add("on");
+    this.later(() => this.card.classList.remove("on"), 7200);
+  }
+
+  /** Queues captions: each word rises in turn. `done` runs after the last. */
+  say(lines: { who?: string; text: string }[], done?: () => void): void {
+    lines.forEach((l, n) => this.queue.push({ who: l.who ?? "", text: l.text, done: n === lines.length - 1 ? done : undefined }));
+    if (!lines.length && done) done();
+    else if (this.capLeft <= 0) this.next();
+  }
+
+  get speaking(): boolean {
+    return this.capLeft > 0 || this.queue.length > 0 || this.cur !== null;
+  }
+
+  private next(): void {
+    const l = this.queue.shift();
+    if (!l) {
+      this.cap.classList.remove("on");
+      this.capLeft = 0;
+      this.cur = null;
+      return;
+    }
+    this.cur = l;
+    this.cap.replaceChildren();
+    if (l.who) {
+      const b = document.createElement("b");
+      b.textContent = l.who;
+      this.cap.append(b);
+    }
+    l.text.split(" ").forEach((w, n) => {
+      const s = document.createElement("span");
+      s.textContent = w + " ";
+      s.style.animationDelay = `${n * 75}ms`;
+      this.cap.append(s);
+    });
+    this.cap.classList.remove("on");
+    void this.cap.offsetWidth;
+    this.cap.classList.add("on");
+    this.capLeft = lineTime(l.text);
+  }
+
+  tick(dt: number): void {
+    if (this.capLeft > 0) {
+      this.capLeft -= dt;
+      if (this.capLeft <= 0) {
+        const d = this.cur?.done;
+        this.cur = null;
+        if (this.queue.length) this.next();
+        else {
+          this.capLeft = 0;
+          this.cap.classList.remove("on");
+        }
+        if (d) d();
+      }
+    }
+  }
+
+  ask(replies: [Reply, Reply]): void {
+    this.choices.replaceChildren();
+    this.nChoices = replies.length;
+    replies.forEach((r, n) => {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.innerHTML = `<kbd>${n + 1}</kbd>`;
+      b.append(document.createTextNode(r.label));
+      b.addEventListener("click", () => this.pick(n));
+      this.choices.append(b);
+    });
+  }
+
+  pick(n: number): void {
+    if (!this.nChoices || n >= this.nChoices) return;
+    this.nChoices = 0;
+    this.choices.replaceChildren();
+    this.h.choose(n);
+  }
+
+  get choosing(): boolean {
+    return this.nChoices > 0;
+  }
+
+  flash(on: boolean): void {
+    this.fadeEl.classList.toggle("on", on);
+  }
+
+  openJournal(save: Save, open: boolean): void {
+    if (!open) {
+      this.journalEl.classList.remove("on");
+      return;
+    }
+    let found = 0;
+    const cols = PLACES.map((p, i) => {
+      const items = LORE[i].landmarks.map((l, k) => {
+        const got = save.found.includes(`${i}:${k}`);
+        if (got) found++;
+        return got ? `<li>${l.title}<small>${l.text}</small></li>` : `<li class="no">Not yet found</li>`;
+      });
+      const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until six lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
+      return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div><ul>${items.join("")}</ul></div>`;
+    });
+    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><h2>Journal</h2><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air</div><div class="jgrid">${cols.join("")}</div>`;
+    $("#jc").addEventListener("click", () => this.h.journal(false));
+    this.journalEl.classList.add("on");
+  }
+
+  camName(i: number): string {
+    return CAMERAS[i];
+  }
+}

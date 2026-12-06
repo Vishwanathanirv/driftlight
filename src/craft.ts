@@ -1,0 +1,275 @@
+import * as THREE from "three";
+import { Damp, angDiff, clamp, lerp } from "./math";
+import { SEA, WORLD_R, groundHeight } from "./places";
+
+export interface Input {
+  steer: number;
+  pitch: number;
+  boost: boolean;
+  slow: boolean;
+}
+
+export interface Contact {
+  /** Brushing the ground this frame. */
+  skim: boolean;
+  water: boolean;
+  /** Ground height under the craft. */
+  ground: number;
+}
+
+export const V_MIN = 34;
+export const V_CRUISE = 74;
+export const V_MAX = 150;
+
+/** The flight model: a glider that dives to gather speed, climbs by spending it, and cannot crash or stall. */
+export class Craft {
+  readonly pos = new THREE.Vector3(0, 90, -3600);
+  readonly vel = new THREE.Vector3();
+  yaw = 0;
+  pitch = -0.05;
+  roll = 0;
+  speed = V_CRUISE;
+  /** 0..1 gust meter: boost spends it, sparks and gates refill it. */
+  gust = 0.6;
+  boosting = 0;
+  private yawRate = 0;
+  readonly fwd = new THREE.Vector3();
+  contact: Contact = { skim: false, water: false, ground: 0 };
+  /** Set while the world edge is turning the craft back. */
+  edge = 0;
+
+  reset(x: number, y: number, z: number, yaw: number): void {
+    this.pos.set(x, y, z);
+    this.yaw = yaw;
+    this.pitch = -0.05;
+    this.roll = 0;
+    this.speed = V_CRUISE;
+    this.updateFwd();
+  }
+
+  private updateFwd(): void {
+    const cp = Math.cos(this.pitch);
+    this.fwd.set(Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp);
+  }
+
+  update(dt: number, inp: Input, air: { pull: number; gust: number }, lift: number, time: number): void {
+    // Steering: the turn rate eases off a little at speed, and the nose settles to a glide when you let go.
+    const sn = clamp((this.speed - V_MIN) / (V_MAX - V_MIN), 0, 1);
+    const rateT = inp.steer * (1.5 - 0.5 * sn);
+    this.yawRate += (rateT - this.yawRate) * (1 - Math.exp(-dt * 5));
+    this.yaw -= this.yawRate * dt;
+    if (Math.abs(inp.pitch) > 0.01) this.pitch += inp.pitch * 1.15 * dt;
+    else this.pitch += (-0.07 - this.pitch) * (1 - Math.exp(-dt * 0.9));
+    this.pitch = clamp(this.pitch, -1.15, 0.95);
+    // Speed: diving gains it, climbing spends it, and it relaxes to a cruise so it never stalls.
+    const cruise = inp.slow ? V_MIN + 8 : V_CRUISE;
+    let dv = -Math.sin(this.pitch) * 46 * air.pull + (cruise - this.speed) * (this.speed > cruise ? 0.22 : 0.5);
+    if (inp.boost && this.gust > 0.02) {
+      dv += 70;
+      this.gust = Math.max(0, this.gust - dt * 0.22);
+      this.boosting = Math.min(1, this.boosting + dt * 4);
+    } else this.boosting = Math.max(0, this.boosting - dt * 2.5);
+    this.gust = Math.min(1, this.gust + dt * 0.012);
+    this.speed = clamp(this.speed + dv * dt, V_MIN, inp.boost && this.gust > 0.02 ? V_MAX + 30 : V_MAX);
+    // Gusts shake the air a little in some places.
+    const shake = air.gust * (Math.sin(time * 1.3 + this.pos.x * 0.01) + Math.sin(time * 2.9 + this.pos.z * 0.013)) * 0.5;
+    this.updateFwd();
+    this.vel.copy(this.fwd).multiplyScalar(this.speed);
+    this.vel.y += lift + shake * 3;
+    this.pos.addScaledVector(this.vel, dt);
+    // The edge of the world turns you back with the wind.
+    const r = Math.hypot(this.pos.x, this.pos.z);
+    this.edge = clamp((r - (WORLD_R - 400)) / 400, 0, 1);
+    if (this.edge > 0) {
+      const toCenter = Math.atan2(-this.pos.x, -this.pos.z);
+      this.yaw += angDiff(toCenter, this.yaw) * this.edge * dt * 1.6;
+    }
+    // A soft ceiling.
+    if (this.pos.y > 760) this.pitch -= (this.pos.y - 760) * 0.0016 * dt * 60 * dt;
+    if (this.pos.y > 900) this.pos.y = 900;
+    // Ground: it can be brushed, never broken. Water is skimmed freely.
+    const gh = groundHeight(this.pos.x, this.pos.z);
+    const floor = Math.max(gh, SEA) + 3.2;
+    const water = gh <= SEA + 0.2;
+    this.contact = { skim: false, water: false, ground: gh };
+    // Look ahead and lift the nose before a hillside, gently.
+    const ahead = this.speed * 1.4;
+    const ax = this.pos.x + Math.sin(this.yaw) * ahead;
+    const az = this.pos.z + Math.cos(this.yaw) * ahead;
+    const fh = Math.max(groundHeight(ax, az), SEA) + 14;
+    const reach = this.pos.y + Math.sin(this.pitch) * ahead;
+    if (fh > reach && inp.pitch <= 0.01) this.pitch += Math.min(0.9, (fh - reach) * 0.004) * dt * 1.6 * 4;
+    if (this.pos.y < floor) {
+      this.pos.y = floor;
+      this.contact = { skim: true, water, ground: gh };
+      if (this.pitch < 0) this.pitch *= Math.exp(-dt * 6);
+      if (!water) this.speed = Math.max(V_MIN, this.speed - dt * 12);
+    }
+    this.roll += (-this.yawRate * 0.62 - this.roll) * (1 - Math.exp(-dt * 6));
+  }
+}
+
+/** What the craft looks like: a small sail-wing, a rider and a trailing scarf. */
+export function buildCraft(accent: THREE.Color): { group: THREE.Group; wingMat: THREE.MeshStandardMaterial; scarf: THREE.Mesh; pose: THREE.Group } {
+  const group = new THREE.Group();
+  const pose = new THREE.Group();
+  group.add(pose);
+  const hull = new THREE.MeshStandardMaterial({ color: 0xf2ead8, roughness: 0.6, flatShading: true });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x1b2230, roughness: 0.8, flatShading: true });
+  const wingMat = new THREE.MeshStandardMaterial({ color: accent, roughness: 0.5, emissive: accent, emissiveIntensity: 0.35, side: THREE.DoubleSide, flatShading: true });
+  const body = new THREE.Mesh(new THREE.ConeGeometry(0.55, 4.4, 6), hull);
+  body.rotation.x = Math.PI / 2;
+  body.position.z = 0.2;
+  pose.add(body);
+  const wg = new THREE.BufferGeometry();
+  const v = new Float32Array([0, 0.05, 1.6, -4.2, 0.35, -1.4, 0, 0.05, -0.9, 0, 0.05, 1.6, 0, 0.05, -0.9, 4.2, 0.35, -1.4]);
+  wg.setAttribute("position", new THREE.BufferAttribute(v, 3));
+  wg.computeVertexNormals();
+  const wing = new THREE.Mesh(wg, wingMat);
+  wing.position.y = 0.45;
+  pose.add(wing);
+  const fin = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.2, 3), dark);
+  fin.position.set(0, 0.7, -1.7);
+  fin.rotation.x = -0.4;
+  pose.add(fin);
+  const rider = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.7, 3, 6), dark);
+  rider.position.set(0, 0.72, 0.1);
+  rider.rotation.x = 1.1;
+  pose.add(rider);
+  const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 0), hull);
+  head.position.set(0, 1.0, 0.55);
+  pose.add(head);
+  // The scarf: a ribbon strip whose points trail the rider.
+  const N = 12;
+  const sg = new THREE.BufferGeometry();
+  sg.setAttribute("position", new THREE.BufferAttribute(new Float32Array(N * 2 * 3), 3));
+  const idx: number[] = [];
+  for (let i = 0; i < N - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+  sg.setIndex(idx);
+  const scarf = new THREE.Mesh(sg, new THREE.MeshBasicMaterial({ color: accent, side: THREE.DoubleSide, toneMapped: false }));
+  scarf.frustumCulled = false;
+  return { group, wingMat, scarf, pose };
+}
+
+export const CAMERAS = ["chase", "wide", "low", "cockpit", "drift", "top"] as const;
+export type CamMode = (typeof CAMERAS)[number];
+
+/** The camera rig: every mode is a spring on position and aim, so cuts glide instead of jump. */
+export class Rig {
+  readonly cam = new THREE.PerspectiveCamera(66, 1, 0.5, 6000);
+  mode: CamMode = "chase";
+  private px = new Damp();
+  private py = new Damp();
+  private pz = new Damp();
+  private ax = new Damp();
+  private ay = new Damp();
+  private az = new Damp();
+  private fov = new Damp(66);
+  private ready = false;
+  /** A point to glance at for a moment (a discovery). */
+  focus: THREE.Vector3 | null = null;
+  focusK = 0;
+  private orbit = 0;
+  private back = new THREE.Vector3();
+  private tgt = new THREE.Vector3();
+  private aim = new THREE.Vector3();
+  private shakeT = 0;
+  shake = 0;
+
+  cycle(): CamMode {
+    this.mode = CAMERAS[(CAMERAS.indexOf(this.mode) + 1) % CAMERAS.length];
+    return this.mode;
+  }
+
+  resize(w: number, h: number): void {
+    this.cam.aspect = w / h;
+    this.cam.updateProjectionMatrix();
+  }
+
+  update(dt: number, c: Craft, time: number): void {
+    const f = c.fwd;
+    const sp = clamp((c.speed - V_MIN) / (V_MAX - V_MIN), 0, 1);
+    this.orbit += dt * 0.22;
+    let dist = 15 + sp * 7;
+    let up = 4.6;
+    let look = 30;
+    let side = 0;
+    let fovT = 66 + sp * 16 + c.boosting * 12;
+    const flat = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
+    switch (this.mode) {
+      case "wide":
+        dist = 36 + sp * 14;
+        up = 12;
+        look = 40;
+        fovT += 6;
+        break;
+      case "low":
+        dist = 11;
+        up = -0.6;
+        side = 5;
+        look = 24;
+        break;
+      case "cockpit":
+        dist = -1.2;
+        up = 1.5;
+        look = 60;
+        fovT += 8;
+        break;
+      case "drift": {
+        // A slow orbit around the craft: a film shot that keeps drifting.
+        const a = this.orbit + c.yaw;
+        this.tgt.set(c.pos.x + Math.sin(a) * 26, c.pos.y + 7, c.pos.z + Math.cos(a) * 26);
+        dist = 0;
+        break;
+      }
+      case "top":
+        dist = 8;
+        up = 70;
+        look = 20;
+        fovT = 58 + sp * 10;
+        break;
+      default:
+        break;
+    }
+    if (this.mode === "drift") {
+      // tgt set above
+    } else {
+      this.back.copy(flat).multiplyScalar(-dist);
+      const rightX = Math.cos(c.yaw);
+      const rightZ = -Math.sin(c.yaw);
+      this.tgt.set(c.pos.x + this.back.x + rightX * side, c.pos.y + up + (this.mode === "cockpit" ? 0 : -f.y * 6), c.pos.z + this.back.z + rightZ * side);
+    }
+    this.aim.set(c.pos.x + f.x * look, c.pos.y + f.y * look * 0.6, c.pos.z + f.z * look);
+    if (this.mode === "drift") this.aim.copy(c.pos);
+    if (this.focus && this.focusK > 0.01) {
+      this.aim.lerp(this.focus, this.focusK * 0.7);
+      this.tgt.y += this.focusK * 4;
+    }
+    const t = this.mode === "cockpit" ? 0.05 : 0.26;
+    if (!this.ready) {
+      this.px.snap(this.tgt.x);
+      this.py.snap(this.tgt.y);
+      this.pz.snap(this.tgt.z);
+      this.ax.snap(this.aim.x);
+      this.ay.snap(this.aim.y);
+      this.az.snap(this.aim.z);
+      this.ready = true;
+    }
+    this.cam.position.set(this.px.step(this.tgt.x, dt, t), this.py.step(this.tgt.y, dt, t), this.pz.step(this.tgt.z, dt, t));
+    this.shakeT += dt * 37;
+    const sh = this.shake * (Math.sin(this.shakeT) + Math.sin(this.shakeT * 1.7 + 2)) * 0.25;
+    this.cam.position.y += sh;
+    this.cam.lookAt(this.ax.step(this.aim.x, dt, t * 0.7), this.ay.step(this.aim.y, dt, t * 0.7), this.az.step(this.aim.z, dt, t * 0.7));
+    // The horizon leans with the turn: a little in the chase, none in the top view.
+    if (this.mode !== "top") this.cam.rotateZ(c.roll * (this.mode === "cockpit" ? 0.9 : 0.35));
+    this.cam.fov = this.fov.step(fovT, dt, 0.4);
+    this.cam.updateProjectionMatrix();
+    this.shake = Math.max(0, this.shake - dt * 1.6);
+    this.focusK = lerp(this.focusK, this.focus ? 1 : 0, 1 - Math.exp(-dt * 2.2));
+    void time;
+  }
+
+  snap(): void {
+    this.ready = false;
+  }
+}

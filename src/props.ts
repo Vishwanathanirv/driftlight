@@ -1,0 +1,249 @@
+import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { PLACES, PLACE_COUNT, SEA, groundHeight, weights } from "./places";
+import { hash2, lerp } from "./math";
+
+type MotionKind = "stop" | "sway" | "tick" | "wobble" | "glitch" | "breathe" | "still" | "piston";
+
+const GLSL: Record<MotionKind, string> = {
+  still: "",
+  stop: `float st = floor(uTime*uFps)/uFps; transformed.x += sin(st*3.0+ph)*0.07*hh + (h1(floor(uTime*uFps)+ph)-0.5)*0.05*hh; transformed.z += cos(st*2.3+ph)*0.06*hh; transformed.y += (h1(floor(uTime*uFps)*1.3+ph)-0.5)*0.02;`,
+  sway: `transformed.x += sin(uTime*0.8+ph)*0.05*hh*hh; transformed.z += cos(uTime*0.6+ph)*0.03*hh*hh;`,
+  tick: `float tt = uTime*0.7+ph; float tf = fract(tt); float ang = (floor(tt) + smoothstep(0.0,0.18,tf) + 0.06*sin(tf*40.0)*(1.0-smoothstep(0.0,0.3,tf)))*0.5236; float tc = cos(ang), ts = sin(ang); transformed.xz = mat2(tc,-ts,ts,tc)*transformed.xz;`,
+  piston: `float pf = fract(uTime*0.5+ph); transformed.y += (smoothstep(0.0,0.12,pf) - smoothstep(0.5,0.62,pf)) * 0.16;`,
+  wobble: `float jw = sin(uTime*2.2+ph); transformed.y *= 1.0+0.10*jw; transformed.xz *= 1.0-0.06*jw; transformed.x += sin(uTime*1.3+ph+hh*3.0)*0.06*hh; transformed.z += cos(uTime*1.1+ph+hh*2.0)*0.05*hh;`,
+  glitch: `float gg = floor(uTime*8.0); float gr = h1(gg+ph); if (gr > 0.93) { transformed.x += (h1(gg+ph*2.0)-0.5)*0.6; } transformed.y += step(0.985, h1(gg*1.7+ph))*0.15*hh;`,
+  breathe: `float bb = sin(uTime*0.7+ph); transformed.y += bb*0.05; transformed *= 1.0+0.03*bb; float br = 0.12*sin(uTime*0.3+ph); float bc = cos(br), bs = sin(br); transformed.xz = mat2(bc,-bs,bs,bc)*transformed.xz;`,
+};
+
+export const clock = { time: { value: 0 } };
+
+interface Part {
+  geo: THREE.BufferGeometry;
+  /** Surface colour; per-instance colour multiplies it. */
+  color?: number;
+  emissive?: number;
+  emissiveIntensity?: number;
+  opacity?: number;
+  motion?: MotionKind;
+  /** Lit windows by night: a pattern of small bright panes. */
+  windows?: number[];
+  roughness?: number;
+  metalness?: number;
+}
+
+interface Def {
+  place: number;
+  parts: Part[];
+  /** Chance per cell, scaled by how much of the place the cell is. */
+  density: number;
+  cell?: number;
+  /** Instances per cell at most. */
+  per?: number;
+  size: [number, number];
+  height: [number, number];
+  /** Metres above the ground. */
+  lift?: [number, number];
+  minH?: number;
+  maxH?: number;
+  water?: boolean;
+  palette: number[];
+  /** Centre of the cell, not scattered (cities). */
+  grid?: boolean;
+  spin?: boolean;
+}
+
+const M = new THREE.Matrix4();
+const Q = new THREE.Quaternion();
+const E = new THREE.Euler();
+const V = new THREE.Vector3();
+const S = new THREE.Vector3();
+
+function cone(r: number, segs: number, y0 = 0, h = 1): THREE.BufferGeometry {
+  return new THREE.ConeGeometry(r, h, segs).translate(0, y0 + h / 2, 0);
+}
+function cyl(rt: number, rb: number, segs: number, y0 = 0, h = 1): THREE.BufferGeometry {
+  return new THREE.CylinderGeometry(rt, rb, h, segs).translate(0, y0 + h / 2, 0);
+}
+function box(w: number, h: number, d: number, y0 = 0): THREE.BufferGeometry {
+  return new THREE.BoxGeometry(w, h, d).translate(0, y0 + h / 2, 0);
+}
+function merged(list: [THREE.BufferGeometry, number][]): THREE.BufferGeometry {
+  const gs = list.map(([g, c]) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    const col = new THREE.Color(c);
+    const arr = new Float32Array(n.getAttribute("position").count * 3);
+    for (let i = 0; i < arr.length; i += 3) {
+      arr[i] = col.r;
+      arr[i + 1] = col.g;
+      arr[i + 2] = col.b;
+    }
+    n.setAttribute("color", new THREE.BufferAttribute(arr, 3));
+    if (n.getAttribute("uv")) n.deleteAttribute("uv");
+    return n;
+  });
+  return mergeGeometries(gs, false)!;
+}
+
+const DEFS: Def[] = [
+  // ---- Paper Shallows: folded trees, slab cliffs, paper sails
+  { place: 0, parts: [{ geo: merged([[cyl(0.04, 0.05, 3, 0, 0.3), 0x8a6a4a], [cone(0.5, 4, 0.25, 0.8), 0xffffff]]), motion: "stop" }], density: 0.5, size: [5, 13], height: [8, 22], minH: 1.5, palette: [0xf4efe2, 0xe8e0cc, 0xe2553d, 0xf2c75c, 0x5fa7a0] },
+  { place: 0, parts: [{ geo: box(1, 1, 1), motion: "stop" }], density: 0.1, size: [30, 90], height: [8, 34], minH: -2, palette: [0xf7f0de, 0xeadfc2, 0xd9ccaa], per: 1 },
+  { place: 0, parts: [{ geo: merged([[box(0.5, 0.06, 0.18), 0xffffff], [cone(0.3, 3, 0.05, 0.9).rotateZ(0), 0xe2553d]]), motion: "stop" }], density: 0.1, size: [14, 26], height: [14, 26], water: true, maxH: 0.5, palette: [0xffffff, 0xf4e8cf, 0xe8f0f0] },
+  { place: 0, parts: [{ geo: merged([[cone(0.5, 3, 0, 1), 0xffffff], [cone(0.35, 3, 0, 0.8).translate(0.28, 0, 0), 0xdddddd]]), motion: "stop", emissive: 0xfff2d0, emissiveIntensity: 0.12 }], density: 0.05, size: [6, 14], height: [18, 40], lift: [0, 0], minH: 4, palette: [0xe2553d, 0xf2c75c] },
+  // ---- Lantern Marsh: glowing caps, reeds, bulb trees, hush-lights
+  { place: 1, parts: [{ geo: cyl(0.1, 0.16, 5, 0, 0.7), color: 0xcfe8d8, motion: "wobble" }, { geo: new THREE.SphereGeometry(0.5, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 0.62, 0).scale(1.4, 1, 1.4), emissive: 0x6dffc0, emissiveIntensity: 2.2, motion: "wobble" }], density: 0.55, size: [8, 26], height: [8, 26], minH: 1.5, palette: [0x7dffc2, 0x62e8ff, 0xb98cff, 0xffd27a], per: 2 },
+  { place: 1, parts: [{ geo: cone(0.5, 4, 0, 1), motion: "wobble" }], density: 0.9, size: [0.5, 1.2], height: [4, 12], minH: -0.5, palette: [0x0f4a38, 0x1f6a4a, 0x2a8a5a], per: 3 },
+  { place: 1, parts: [{ geo: cyl(0.07, 0.12, 5, 0, 1), color: 0x1d2e2a, motion: "wobble" }, { geo: new THREE.IcosahedronGeometry(0.5, 0).scale(1.3, 0.8, 1.3).translate(0, 1.0, 0), color: 0x2a6a4a, emissive: 0x2dffa0, emissiveIntensity: 0.9, motion: "wobble" }], density: 0.3, size: [16, 40], height: [26, 64], minH: 2, palette: [0x2f6a50, 0x3a8a5a, 0x275a60] },
+  { place: 1, parts: [{ geo: new THREE.IcosahedronGeometry(0.5, 1), emissive: 0xaaffdd, emissiveIntensity: 2.2, motion: "breathe" }], density: 0.4, size: [1.4, 3], height: [1.4, 3], lift: [3, 22], palette: [0x9dffd8, 0xbdf5ff, 0xfff0a8], per: 2 },
+  // ---- Glass Orchard: shards, orchard trees, floating lenses
+  { place: 2, parts: [{ geo: new THREE.OctahedronGeometry(0.5, 0).translate(0, 0.5, 0), emissive: 0x9a8aff, emissiveIntensity: 0.55, opacity: 0.82, motion: "breathe", roughness: 0.15, metalness: 0.3 }], density: 0.3, size: [6, 22], height: [20, 80], palette: [0xb9a8ff, 0xffb6f0, 0x9ae6ff, 0xfff0c0] },
+  { place: 2, parts: [{ geo: cyl(0.03, 0.06, 5, 0, 1), color: 0xe8e0ff, opacity: 0.9, motion: "breathe" }, { geo: new THREE.OctahedronGeometry(0.5, 0).translate(0, 1.15, 0), emissive: 0xffa8e8, emissiveIntensity: 0.9, opacity: 0.85, motion: "breathe" }], density: 0.35, size: [10, 20], height: [16, 34], palette: [0xffb6f0, 0xffe0a0, 0xa8e8ff] },
+  { place: 2, parts: [{ geo: new THREE.TorusGeometry(0.5, 0.035, 6, 24), emissive: 0xe0d0ff, emissiveIntensity: 1.1, opacity: 0.9, motion: "breathe" }], density: 0.1, size: [22, 60], height: [22, 60], lift: [40, 130], palette: [0xe0d0ff, 0xffd0f0, 0xd0ffff] },
+  // ---- Salt Library: shelf towers, book heaps
+  { place: 3, parts: [{ geo: cyl(0.5, 0.5, 6, 0, 1), motion: "sway", windows: [0xffd27a, 0xffb85a] }], density: 0.16, size: [16, 36], height: [60, 230], palette: [0xe9dec6, 0xd8cba8, 0xf3ead6, 0xcfbf9a] },
+  { place: 3, parts: [{ geo: merged([[box(1, 0.3, 0.7, 0), 0x8a3a2a], [box(0.9, 0.25, 0.65, 0.3), 0x2a4a6a], [box(0.8, 0.28, 0.6, 0.55), 0xd9b052], [box(0.7, 0.2, 0.5, 0.83), 0x5a7a4a]]), motion: "sway" }], density: 0.28, size: [6, 16], height: [6, 16], palette: [0xffffff, 0xf2e6d0, 0xe0d0b0], per: 2 },
+  { place: 3, parts: [{ geo: new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true).translate(0, 0.5, 0), emissive: 0xffd9a0, emissiveIntensity: 0.4, opacity: 0.22, motion: "sway" }], density: 0.05, size: [18, 30], height: [90, 200], palette: [0xffe8c0] },
+  // ---- Clockwork Reach: cog towers, pistons, domes
+  { place: 4, parts: [{ geo: cyl(0.5, 0.62, 10, 0, 1), motion: "still", windows: [0xffcf5a] }, { geo: cyl(1.1, 1.1, 12, 0.98, 0.07), color: 0xc99a4a, motion: "tick", metalness: 0.5, roughness: 0.4 }], density: 0.17, size: [14, 30], height: [40, 130], minH: 4, palette: [0x9a7040, 0x7a5a38, 0xb98a48, 0x6a4a2a] },
+  { place: 4, parts: [{ geo: cyl(0.12, 0.12, 6, 0, 1), color: 0xd0a860, motion: "piston", metalness: 0.7, roughness: 0.3 }], density: 0.35, size: [3, 8], height: [14, 46], minH: 4, palette: [0xd0a860, 0xb08848, 0xa07838], per: 2 },
+  { place: 4, parts: [{ geo: new THREE.SphereGeometry(0.5, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), motion: "still", metalness: 0.6, roughness: 0.35 }], density: 0.12, size: [18, 44], height: [14, 34], minH: 4, palette: [0xc99a4a, 0xa87a3a, 0x7a9a8a] },
+  // ---- Neon Rain: towers on every block, light blades
+  { place: 5, parts: [{ geo: box(1, 1, 1), motion: "still", windows: [0x35f0ff, 0xff4fd8, 0xffd04f, 0x8a6aff] }], density: 0.8, cell: 220, grid: true, size: [50, 120], height: [50, 280], minH: 6, palette: [0x1a1030, 0x241848, 0x120a24, 0x2a1a5a] },
+  { place: 5, parts: [{ geo: box(1, 1, 0.08), emissive: 0xff4fd8, emissiveIntensity: 2.2, motion: "glitch" }], density: 0.25, size: [8, 18], height: [30, 90], lift: [20, 120], palette: [0xff4fd8, 0x35f0ff, 0xffd04f] },
+  { place: 5, parts: [{ geo: box(1, 1, 1), motion: "still", windows: [0x35f0ff, 0xff4fd8] }], density: 0.35, cell: 220, grid: true, size: [20, 36], height: [10, 24], minH: 6, palette: [0x1a1030, 0x2a1a5a] },
+  // ---- Still Point: monoliths, arches, floating discs
+  { place: 6, parts: [{ geo: box(1, 1, 1), motion: "still" }], density: 0.1, size: [4, 9], height: [30, 120], minH: 4, palette: [0xf2f4f8, 0xc9ced8, 0x8a92a0] },
+  { place: 6, parts: [{ geo: new THREE.TorusGeometry(0.5, 0.05, 6, 16, Math.PI).translate(0, 0.5, 0), motion: "still", emissive: 0xffffff, emissiveIntensity: 0.1 }], density: 0.04, size: [50, 110], height: [50, 110], minH: 4, palette: [0xf2f4f8, 0xd8dce4] },
+  { place: 6, parts: [{ geo: cyl(0.5, 0.5, 20, 0, 0.04), motion: "breathe", emissive: 0xffffff, emissiveIntensity: 0.15 }], density: 0.08, size: [14, 40], height: [14, 40], lift: [40, 130], palette: [0xffffff, 0xcfd4dc] },
+];
+
+function material(p: Part, fps: number): THREE.MeshStandardMaterial {
+  const m = new THREE.MeshStandardMaterial({
+    color: p.color ?? 0xffffff,
+    vertexColors: !!p.geo.getAttribute("color"),
+    flatShading: true,
+    roughness: p.roughness ?? 0.9,
+    metalness: p.metalness ?? 0,
+    emissive: p.emissive ?? 0x000000,
+    emissiveIntensity: p.emissiveIntensity ?? 1,
+    transparent: (p.opacity ?? 1) < 1,
+    opacity: p.opacity ?? 1,
+    side: (p.opacity ?? 1) < 1 ? THREE.DoubleSide : THREE.FrontSide,
+    depthWrite: (p.opacity ?? 1) >= 1,
+  });
+  const kind = p.motion ?? "still";
+  const win = p.windows;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = clock.time;
+    sh.uniforms.uFps = { value: fps };
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", `#include <common>\nuniform float uTime; uniform float uFps; varying vec3 vWp; float h1(float n){ return fract(sin(n*127.1)*43758.5453); }`)
+      .replace("#include <begin_vertex>", `#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = instanceMatrix[3].xyz;\n#else\nvec3 ip = vec3(0.0);\n#endif\nfloat ph = ip.x*0.037+ip.z*0.021; float hh = max(position.y, 0.0);\n${GLSL[kind]}`)
+      .replace("#include <project_vertex>", `#include <project_vertex>\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif`);
+    if (win) {
+      const cols = win.map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(3)},${k.g.toFixed(3)},${k.b.toFixed(3)})`; });
+      sh.fragmentShader = sh.fragmentShader
+        .replace("#include <common>", `#include <common>\nuniform float uTime; varying vec3 vWp; float wh(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }`)
+        .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n{ vec2 g = vec2((vWp.x+vWp.z)*0.17, vWp.y*0.16); vec2 c = floor(g); vec2 f = fract(g); float on = step(0.58, wh(c)); float pane = step(0.18,f.x)*step(f.x,0.82)*step(0.22,f.y)*step(f.y,0.78); float k = wh(c+7.0); vec3 wc = ${cols.length === 1 ? cols[0] : `k < 0.5 ? ${cols[0]} : ${cols[1 % cols.length]}`}; totalEmissiveRadiance += wc * on * pane * (1.1 + 0.4*sin(uTime*1.7+k*40.0)); }`);
+    }
+  };
+  return m;
+}
+
+interface Built {
+  def: Def;
+  meshes: THREE.InstancedMesh[];
+  cap: number;
+  count: number;
+}
+
+const CAP = 1100;
+
+/** Everything that stands on the ground: instanced, placed from a hash of the map cell, moved by the place's own motion. */
+export class Props {
+  readonly group = new THREE.Group();
+  private built: Built[] = [];
+  private lastX = Infinity;
+  private lastZ = Infinity;
+  private w = new Array(PLACE_COUNT).fill(0);
+  private col = new THREE.Color();
+
+  constructor() {
+    for (const def of DEFS) {
+      const meshes = def.parts.map((p) => {
+        const m = new THREE.InstancedMesh(p.geo, material(p, PLACES[def.place].fps), CAP);
+        m.frustumCulled = false;
+        m.count = 0;
+        m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        this.group.add(m);
+        return m;
+      });
+      this.built.push({ def, meshes, cap: CAP, count: 0 });
+    }
+  }
+
+  /** Rebuilds the standing things around (x, z) when the craft has moved far enough. */
+  update(x: number, z: number, radius: number, force = false): void {
+    if (!force && Math.hypot(x - this.lastX, z - this.lastZ) < 56) return;
+    this.lastX = x;
+    this.lastZ = z;
+    for (const b of this.built) b.count = 0;
+    const w = this.w;
+    for (let di = 0; di < this.built.length; di++) {
+      const b = this.built[di];
+      const d = b.def;
+      const cell = d.cell ?? 64;
+      const c0x = Math.floor((x - radius) / cell);
+      const c1x = Math.floor((x + radius) / cell);
+      const c0z = Math.floor((z - radius) / cell);
+      const c1z = Math.floor((z + radius) / cell);
+      for (let cz = c0z; cz <= c1z; cz++)
+        for (let cx = c0x; cx <= c1x; cx++) {
+          const ccx = (cx + 0.5) * cell;
+          const ccz = (cz + 0.5) * cell;
+          if ((ccx - x) ** 2 + (ccz - z) ** 2 > radius * radius) continue;
+          weights(ccx, ccz, w);
+          const wp = w[d.place];
+          if (wp < 0.08) continue;
+          const per = d.per ?? 1;
+          for (let k = 0; k < per; k++) {
+            if (hash2(cx, cz, di * 31 + k * 7 + 1) > d.density * wp * wp) continue;
+            if (b.count >= b.cap) break;
+            const jx = d.grid ? 0 : (hash2(cx, cz, di * 31 + k * 7 + 2) - 0.5) * cell;
+            const jz = d.grid ? 0 : (hash2(cx, cz, di * 31 + k * 7 + 3) - 0.5) * cell;
+            const px = ccx + jx;
+            const pz = ccz + jz;
+            const gh = groundHeight(px, pz);
+            if (d.minH !== undefined && gh < d.minH) continue;
+            if (d.maxH !== undefined && gh > d.maxH) continue;
+            if (!d.water && gh < SEA + 0.3 && d.minH === undefined) continue;
+            const r1 = hash2(cx, cz, di * 31 + k * 7 + 4);
+            const r2 = hash2(cx, cz, di * 31 + k * 7 + 5);
+            const r3 = hash2(cx, cz, di * 31 + k * 7 + 6);
+            const sz = lerp(d.size[0], d.size[1], r1 * r1);
+            const ht = lerp(d.height[0], d.height[1], r2);
+            const lift = d.lift ? lerp(d.lift[0], d.lift[1], r3) : 0;
+            const base = Math.max(gh, d.water ? SEA : -50);
+            E.set(0, r3 * Math.PI * 2, 0);
+            Q.setFromEuler(E);
+            V.set(px, base + lift - (d.water ? 0 : 0.4), pz);
+            S.set(sz, ht, sz);
+            M.compose(V, Q, S);
+            const pal = d.palette[Math.floor(r2 * 97) % d.palette.length];
+            this.col.set(pal);
+            for (const m of b.meshes) {
+              m.setMatrixAt(b.count, M);
+              m.setColorAt(b.count, this.col);
+            }
+            b.count++;
+          }
+        }
+      for (const m of b.meshes) {
+        m.count = b.count;
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
+    }
+  }
+}
