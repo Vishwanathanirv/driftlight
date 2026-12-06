@@ -105,7 +105,8 @@ let game = new Game(save, bursts);
 scene.add(game.group);
 let variants: Variant[] = variantsFor(save.seed);
 let camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
-let cutT = 40;
+let cutT = 9;
+let wasBoost = false;
 let lastEv: string | null = null;
 let curLens = variants[0].lens;
 let lensK = 1;
@@ -149,6 +150,7 @@ const ui = new UI(
   {
     begin: (cont, daily) => begin(cont, daily === true),
     share: () => share(),
+    travelTo: (i) => travelTo(i),
     cam: () => cycleCam(),
     sound: () => {
       save.sound = !save.sound;
@@ -265,6 +267,16 @@ function cycleCam(): void {
   save.cam = n;
   ui.setCamLabel(n);
   ui.toast(camAuto ? "Camera · director" : `Camera · ${n}`, 1400);
+}
+
+function travelTo(i: number): void {
+  if (dead || jobs.active || warp.active || rewinding > 0 || !playing) {
+    ui.toast("Not now", 1400);
+    return;
+  }
+  if (i === STILL && game.litCount() < 6) return;
+  toggleJournal(false);
+  travel(i);
 }
 
 function toggleJournal(open: boolean): void {
@@ -456,7 +468,8 @@ function hurt(kind: string, fx = 0, fz = 0): void {
     flashV = Math.max(flashV, 0.5);
     sound.hit("warn");
     wick.set("hurt", 1.2);
-    ui.toast(`Aegis broke · ${causeOf(kind).what.toLowerCase()}`, 2400);
+    ui.toast(`Warning · ${causeOf(kind).what.toLowerCase()}. The next hit ends the run`, 3600);
+    ui.flashWarn();
     bursts.burst(craft.pos.x, craft.pos.y, craft.pos.z, 30, 36, new THREE.Color(0x9dffd8));
     const ax = craft.pos.x - fx;
     const az = craft.pos.z - fz;
@@ -570,7 +583,7 @@ function respawn(): void {
   wick.set("calm", 0.1);
   ui.setHull(hull, HULL);
   rig.mode = "chase";
-  cutT = 20;
+  cutT = 8;
 }
 
 /** A portal in every world crosses to another one. Quest stones offer the side quests. */
@@ -624,6 +637,10 @@ const warp = new Warp((k, v) => sound.dim(k, v));
 
 const jobs = new Jobs(bursts, {
   start(_id, _title, line) {
+    if (camAuto) {
+      rig.mode = "wide";
+      cutT = 6;
+    }
     events.cancel();
     ui.setBars(true);
     ui.toast(line, 5200);
@@ -762,7 +779,7 @@ function begin(cont: boolean, daily = false): void {
   anchor = null;
   camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
   rig.mode = (camAuto ? "chase" : save.cam) as CamMode;
-  cutT = 40;
+  cutT = 10;
   barsT = 3;
   rig.snap();
   ui.setCamLabel(camAuto ? "auto" : rig.mode);
@@ -1080,9 +1097,18 @@ function frameBody(now: number): void {
       rig.mode = ev && EV_CAM[ev] ? EV_CAM[ev] : "chase";
     } else if (cutT <= 0 && !game.talking) {
       const cuts = variants[pi].cuts;
-      rig.mode = Math.random() < 0.4 ? "chase" : cuts[Math.floor(Math.random() * cuts.length)];
-      cutT = 14 + Math.random() * 20;
+      let next: CamMode = Math.random() < 0.2 ? "chase" : cuts[Math.floor(Math.random() * cuts.length)];
+      if (next === rig.mode) next = cuts[(Math.max(0, cuts.indexOf(next)) + 1) % cuts.length];
+      rig.mode = next;
+      cutT = 7 + Math.random() * 8;
     }
+    // Moments get their own shot.
+    const boosting = craft.boosting > 0.6;
+    if (boosting && !wasBoost && !ev && !game.talking) {
+      rig.mode = (["side", "dolly", "low", "wide"] as CamMode[])[Math.floor(Math.random() * 4)];
+      cutT = Math.max(cutT, 3.2);
+    }
+    wasBoost = boosting;
   }
   barsT = Math.max(0, barsT - dt);
   ui.setBars(playing && (barsT > 0 || game.talking || ending));
