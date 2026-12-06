@@ -7,6 +7,7 @@ import { LENSES, applyLens, variantsFor, type Variant } from "./director";
 import { Hazards } from "./hazards";
 import { Companion } from "./companion";
 import { DIMS, DimHost, GATE_DIM, type DimResult } from "./dims";
+import { Portal } from "./portal";
 import { Env } from "./env";
 import { Post } from "./post";
 import { Terrain, makeWater } from "./terrain";
@@ -43,7 +44,7 @@ const post = new Post(renderer);
 const hazards = new Hazards(bursts);
 const wick = new Companion(new THREE.Color(PLACES[0].accent));
 scene.add(hazards.group, wick.group);
-const HULL = 5;
+const HULL = 1;
 let hull = HULL;
 let invulnT = 0;
 let dead = false;
@@ -74,7 +75,7 @@ let scale = 1;
 let W = 1;
 let H = 1;
 function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * scale;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
   W = Math.max(2, Math.floor(window.innerWidth * dpr));
   H = Math.max(2, Math.floor(window.innerHeight * dpr));
   renderer.setPixelRatio(1);
@@ -340,36 +341,34 @@ const events = new Events(bursts, {
   note(k) {
     sound.melody(k);
   },
-  rift(to, dim) {
-    if (dim) {
-      missions.notify("rift");
-      save.stats.rift = (save.stats.rift ?? 0) + 1;
-      startDim(dim);
-      return;
-    }
-    const p = PLACES[to];
-    const a = Math.random() * Math.PI * 2;
-    const r = 500 + Math.random() * 400;
-    const x = p.x + Math.cos(a) * r;
-    const z = p.z + Math.sin(a) * r;
-    craft.reset(x, Math.max(groundHeight(x, z), 0) + 150, z, a + Math.PI);
-    terrain.prime(x, z);
-    props.update(x, z, 900, true);
-    rig.snap();
-    scarfReady = false;
-    flashV = 1;
-    rig.shake = 0.8;
-    sound.hit("rift");
-    ui.setBanner(null);
-    ui.toast(`Rift · ${names(to)}`, 3000);
-    missions.notify("rift");
-    save.stats.rift = (save.stats.rift ?? 0) + 1;
-    camAuto && (cutT = 6);
+  rift(to) {
+    jumpTo(to);
   },
   say(line) {
     ui.toast(line, 3000);
   },
 });
+function jumpTo(to: number): void {
+  const p = PLACES[to];
+  const a = Math.random() * Math.PI * 2;
+  const r = 500 + Math.random() * 400;
+  const x = p.x + Math.cos(a) * r;
+  const z = p.z + Math.sin(a) * r;
+  craft.reset(x, Math.max(groundHeight(x, z), 0) + 150, z, a + Math.PI);
+  terrain.prime(x, z);
+  props.update(x, z, 900, true);
+  rig.snap();
+  scarfReady = false;
+  flashV = 1;
+  rig.shake = 0.8;
+  invulnT = 3;
+  sound.hit("rift");
+  ui.setBanner(null);
+  ui.toast(`Rift · ${names(to)}`, 3000);
+  missions.notify("rift");
+  save.stats.rift = (save.stats.rift ?? 0) + 1;
+  camAuto && (cutT = 6);
+}
 scene.add(events.group);
 
 function heal(n: number): void {
@@ -432,25 +431,51 @@ function respawn(): void {
   cutT = 20;
 }
 
-/** Gateways stand in every world; each opens onto a different kind of game. */
-const gates: { x: number; y: number; z: number; dim: string; disc: THREE.Mesh; ring: THREE.Mesh }[] = [];
+/** A portal in every world crosses to another one. Quest stones offer the side quests. */
+function portalDest(i: number): number {
+  const j = (i + 1) % PLACE_COUNT;
+  return j === STILL && game.litCount() < 6 ? 0 : j;
+}
+const gates: { x: number; y: number; z: number; dest: number; portal: Portal }[] = [];
+const quests: { x: number; y: number; z: number; dim: string; mesh: THREE.Group }[] = [];
 for (let i = 0; i < PLACE_COUNT; i++) {
   const b = beaconPos(i);
   const x = b.x + Math.cos(2.4) * (i === STILL ? 200 : 300);
   const z = b.z + Math.sin(2.4) * (i === STILL ? 200 : 300);
   const y = Math.max(groundHeight(x, z), 0) + 95;
+  const dest = portalDest(i);
+  const portal = new Portal(32, new THREE.Color(PLACES[dest].accent), new THREE.Color(PLACES[i].accent));
+  portal.group.position.set(x, y, z);
+  scene.add(portal.group);
+  gates.push({ x, y, z, dest, portal });
+  const qx = b.x + Math.cos(4.0) * 260;
+  const qz = b.z + Math.sin(4.0) * 260;
+  const qy = Math.max(groundHeight(qx, qz), 0) + 60;
   const dim = GATE_DIM[i];
   const col = new THREE.Color(DIMS[dim]().accent);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(30, 2.4, 8, 48), new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
-  const disc = new THREE.Mesh(new THREE.CircleGeometry(28, 32), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.38, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
-  const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 520, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
-  pillar.position.set(x, y + 200, z);
-  for (const o of [ring, disc]) {
-    o.position.set(x, y, z);
-    o.lookAt(b.x, y, b.z);
-  }
-  scene.add(ring, disc, pillar);
-  gates.push({ x, y, z, dim, disc, ring });
+  const mesh = new THREE.Group();
+  mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(11, 0), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })));
+  mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(17, 0), new THREE.MeshBasicMaterial({ color: col, wireframe: true, toneMapped: false })));
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 420, 6, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
+  beam.position.y = 190;
+  mesh.add(beam);
+  mesh.position.set(qx, qy, qz);
+  scene.add(mesh);
+  quests.push({ x: qx, y: qy, z: qz, dim, mesh });
+}
+
+/** Cross to another world: mandala, halftone, white-out, and we are there. */
+function travel(dest: number): void {
+  gateCool = 14;
+  events.cancel();
+  hazards.clear();
+  ui.setBanner(null);
+  ui.setBars(false);
+  resetInput();
+  sound.hit("rift");
+  dims.travel(PLACES[dest].accent, () => {
+    jumpTo(dest);
+  });
 }
 
 const dims = new DimHost(onDimDone, (k, v) => sound.dim(k, v));
@@ -684,9 +709,15 @@ function frame(now: number): void {
       }
       gateCool = Math.max(0, gateCool - dt);
       for (const g of gates) {
-        g.disc.rotation.z += dt * 1.4;
-        g.ring.rotation.z -= dt * 0.6;
-        if (gateCool <= 0 && !dead && Math.hypot(g.x - craft.pos.x, g.y - craft.pos.y, g.z - craft.pos.z) < 34) startDim(g.dim);
+        if (Math.abs(g.x - craft.pos.x) + Math.abs(g.z - craft.pos.z) < 3500) {
+          g.portal.group.lookAt(craft.pos);
+          g.portal.update(dt, time);
+        }
+        if (gateCool <= 0 && !dead && Math.hypot(g.x - craft.pos.x, g.y - craft.pos.y, g.z - craft.pos.z) < 36) travel(g.dest);
+      }
+      for (const q of quests) {
+        q.mesh.rotation.y += dt * 0.9;
+        if (gateCool <= 0 && !dead && Math.hypot(q.x - craft.pos.x, q.y - craft.pos.y, q.z - craft.pos.z) < 34) startDim(q.dim);
       }
     }
   }
@@ -888,7 +919,17 @@ function refreshHud(pi: number): void {
       gg = g;
     }
   }
-  if (gd < 2400) markers.push({ label: "Gateway", bearing: bear(gg.x, gg.z) });
+  if (gd < 2400) markers.push({ label: "Portal", bearing: bear(gg.x, gg.z) });
+  let qd = Infinity;
+  let qq = quests[0];
+  for (const q of quests) {
+    const d = Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z);
+    if (d < qd) {
+      qd = d;
+      qq = q;
+    }
+  }
+  if (qd < 2000) markers.push({ label: "Side quest", bearing: bear(qq.x, qq.z) });
   const et = events.target();
   if (et) markers.push({ label: "Event", bearing: bear(et.x, et.z) });
   ui.setQuests(rows);
@@ -917,7 +958,7 @@ if (import.meta.env.DEV) {
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
     at: (x: number, y: number, z: number, yaw = 0) => { scarfReady = false; craft.reset(x, y, z, yaw); rig.snap(); props.update(x, z, 900, true); },
     begin: () => begin(true),
-    hooks, groundHeight, events, hazards, wick, dims, hurt, startDim, gates, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
+    hooks, groundHeight, events, hazards, wick, dims, hurt, startDim, gates, quests, travel, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
     ev: (id: string) => events.force(id, craft, { place: dominant(w), safe: false, busy: false, lit: save.lit, pulse: 0 }),
   };
 }

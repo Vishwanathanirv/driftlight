@@ -14,8 +14,6 @@ export interface EventHooks {
   say(line: string): void;
 }
 
-const DIM_NAMES: Record<string, string> = { stage: "the Stage", skyline: "the Skyline", orbit: "Orbit", highway: "the Highway", hollow: "the Hollow" };
-const DIM_LIST = Object.keys(DIM_NAMES);
 
 export interface Ctx {
   place: number;
@@ -453,12 +451,12 @@ export class Events {
     const dark = choices.filter((i) => !ctx.lit[i]);
     const to = (dark.length ? dark : choices)[Math.floor(Math.random() * (dark.length ? dark.length : choices.length))];
     let left = 55;
-    const dim = Math.random() < 0.6 ? DIM_LIST[Math.floor(Math.random() * DIM_LIST.length)] : null;
+    const dim: string | null = null;
     const self = this;
     return {
       id: "rift",
       title: "Rift",
-      line: dim ? `A tear in the air. It opens onto ${DIM_NAMES[dim]}.` : `A tear in the air. It leads to ${PLACES[to].name.replace(/^The /, "")}.`,
+      line: `A tear in the air. It leads to ${PLACES[to].name.replace(/^The /, "")}.`,
       winLine: "",
       loseLine: "The rift closed.",
       shine: 4,

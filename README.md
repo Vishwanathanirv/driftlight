@@ -16,7 +16,7 @@ Seven crafts, one per world: paper crane, leaf skiff, shard kite, quill, brass o
 
 ## Gateways: the multiverse
 
-Every world has a swirling gateway. Fly through it, or through a rift, and the game changes genre:
+Every world has a portal that crosses to another world, and a quest stone that offers a side quest in another genre:
 
 | Dimension | Genre |
 |---|---|
@@ -30,7 +30,7 @@ Clear one to earn its sigil.
 
 ## Obstacles
 
-Spires, orbiting spikes, timed light curtains and mines that come for you. Five hull pips. Sparks and lanterns repair.
+Spires, orbiting spikes, timed light curtains and mines that come for you. One hit ends the run.
 
 Wick, a small spirit, rides beside you and warns you.
 

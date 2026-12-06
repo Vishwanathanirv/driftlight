@@ -16,10 +16,10 @@ export const DIMS: Record<string, () => Dim> = {
 };
 export const DIM_IDS = Object.keys(DIMS);
 
-/** The world each gateway belongs to opens onto one dimension. */
+/** The dimension door that stands in each world. */
 export const GATE_DIM = ["skyline", "hollow", "stage", "orbit", "highway", "stage", "hollow"];
 
-type Phase = "warp" | "leader" | "play" | "result";
+type Phase = "warp" | "intro" | "play" | "result" | "out";
 
 export interface DimResult {
   id: string;
@@ -29,13 +29,15 @@ export interface DimResult {
 }
 
 /**
- * The full-screen host for a dimension: a warp in, a film-leader countdown, the game, then a result card.
- * It draws on its own canvas over the world and gives control back when finished.
+ * The full-screen host. It plays the crossing between worlds (a mirror-dimension mandala over comic halftone
+ * and split panels), and for a side quest it then runs that dimension's game and shows a result card.
  */
 export class DimHost {
   private cv: HTMLCanvasElement;
   private c: CanvasRenderingContext2D;
   private game: Dim | null = null;
+  private live = false;
+  private travelMid: (() => void) | null = null;
   private phase: Phase = "warp";
   private t = 0;
   private keys = new Set<string>();
@@ -44,7 +46,7 @@ export class DimHost {
   private px = 0;
   private py = 0;
   private down = false;
-  private streaks: { a: number; r: number; v: number }[] = [];
+  private sparks: { a: number; r: number; v: number }[] = [];
   private W = 1;
   private H = 1;
   private result: DimResult | null = null;
@@ -55,7 +57,7 @@ export class DimHost {
     private fx: Fx,
   ) {
     this.cv = document.createElement("canvas");
-    this.cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:6;display:none;touch-action:none;background:#000";
+    this.cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:6;display:none;touch-action:none;background:transparent";
     document.body.append(this.cv);
     this.c = this.cv.getContext("2d") as CanvasRenderingContext2D;
     window.addEventListener("keydown", (e) => {
@@ -90,28 +92,41 @@ export class DimHost {
   }
 
   get active(): boolean {
-    return this.game !== null;
+    return this.live;
   }
 
   get current(): Dim | null {
     return this.game;
   }
 
-  start(id: string): void {
-    const make = DIMS[id] ?? DIMS.stage;
-    this.game = make();
-    this.tint = this.game.accent;
+  private open(tint: string): void {
+    this.tint = tint;
     this.W = this.cv.width = Math.max(320, Math.floor(window.innerWidth));
     this.H = this.cv.height = Math.max(240, Math.floor(window.innerHeight));
     this.cv.style.display = "block";
+    this.live = true;
     this.phase = "warp";
     this.t = 0;
     this.result = null;
     this.keys.clear();
     this.pressed.clear();
     this.taps = [];
-    this.streaks = Array.from({ length: 260 }, () => ({ a: Math.random() * TAU, r: Math.random() * 0.2, v: 0.4 + Math.random() * 0.8 }));
+    this.sparks = Array.from({ length: 170 }, () => ({ a: Math.random() * TAU, r: Math.random(), v: 0.4 + Math.random() * 0.9 }));
     this.fx("warp", 0);
+  }
+
+  /** A side quest in another dimension. */
+  start(id: string): void {
+    this.game = (DIMS[id] ?? DIMS.stage)();
+    this.travelMid = null;
+    this.open(this.game.accent);
+  }
+
+  /** Cross between worlds. `mid` runs under the white-out. */
+  travel(tint: string, mid: () => void): void {
+    this.game = null;
+    this.travelMid = mid;
+    this.open(tint);
   }
 
   private quit(): void {
@@ -120,28 +135,52 @@ export class DimHost {
     this.finish({ id: g.id, name: g.name, win: false, score: 0 });
   }
 
-  private finish(r: DimResult): void {
+  private finish(r: DimResult | null): void {
     this.game = null;
+    this.live = false;
     this.cv.style.display = "none";
-    this.onFinish(r);
+    if (r) this.onFinish(r);
   }
 
   frame(dt: number): void {
-    const g = this.game;
-    if (!g) return;
+    if (!this.live) return;
     this.t += dt;
     const c = this.c;
     const { W, H } = this;
+    const g = this.game;
     if (this.phase === "warp") {
-      this.drawWarp(c, W, H);
+      c.clearRect(0, 0, W, H);
+      this.drawWarp(c, W, H, Math.min(1, this.t / 1.5));
       if (this.t > 1.5) {
-        this.phase = "leader";
         this.t = 0;
-        g.start(W, H, this.fx, (Math.random() * 1e9) >>> 0);
+        if (g) {
+          this.phase = "intro";
+          g.start(W, H, this.fx, (Math.random() * 1e9) >>> 0);
+        } else {
+          this.phase = "out";
+          if (this.travelMid) this.travelMid();
+          this.travelMid = null;
+        }
       }
-    } else if (this.phase === "leader") {
-      this.drawLeader(c, W, H, g);
-      if (this.t > 2.6) {
+      return;
+    }
+    if (this.phase === "out") {
+      c.clearRect(0, 0, W, H);
+      const k = Math.min(1, this.t / 0.8);
+      this.drawWarp(c, W, H, 1 - k);
+      c.fillStyle = `rgba(255,255,255,${1 - k})`;
+      c.fillRect(0, 0, W, H);
+      if (this.t > 0.8) this.finish(null);
+      return;
+    }
+    if (!g) return;
+    c.clearRect(0, 0, W, H);
+    if (this.phase === "intro") {
+      c.save();
+      g.draw(c, W, H);
+      c.restore();
+      this.drawIntro(c, W, H, g);
+      if (this.t > 1.9) {
         this.phase = "play";
         this.t = 0;
         this.pressed.clear();
@@ -167,85 +206,133 @@ export class DimHost {
       g.draw(c, W, H);
       c.restore();
       this.drawResult(c, W, H, g);
-      if (this.t > 3.4 && this.result) this.finish(this.result);
+      if (this.t > 3.2 && this.result) this.finish(this.result);
     }
   }
 
-  private drawWarp(c: CanvasRenderingContext2D, W: number, H: number): void {
-    const k = Math.min(1, this.t / 1.5);
-    c.fillStyle = `rgba(0,0,0,${0.35 + k * 0.1})`;
+  /** Mandala rings, runes and sparks over comic halftone, with split panels cutting in at twelve frames a second. */
+  private drawWarp(c: CanvasRenderingContext2D, W: number, H: number, k: number): void {
+    const tick = Math.floor(performance.now() / 83);
+    const e = k * k * (3 - 2 * k);
+    c.fillStyle = `rgba(6,3,14,${0.55 + 0.35 * Math.min(1, k * 2)})`;
     c.fillRect(0, 0, W, H);
+    // Halftone field.
+    const step = Math.max(22, Math.round(Math.min(W, H) / 24));
+    c.fillStyle = this.tint;
+    for (let y = step / 2; y < H; y += step) {
+      for (let x = step / 2; x < W; x += step) {
+        const d = Math.hypot(x - W / 2, y - H / 2) / Math.hypot(W, H);
+        const r = (0.5 + 0.5 * Math.sin(d * 14 - tick * 0.5)) * step * 0.42 * (0.25 + e);
+        if (r < 0.8) continue;
+        c.globalAlpha = 0.5;
+        c.beginPath();
+        c.arc(x, y, r, 0, TAU);
+        c.fill();
+      }
+    }
+    c.globalAlpha = 1;
+    // Split panels: diagonal strips with a colour-offset ghost and a black ink edge.
+    const bands = 3;
+    for (let i = 0; i < bands; i++) {
+      const prog = Math.min(1, Math.max(0, (k - 0.15 - i * 0.12) * 3));
+      if (prog <= 0) continue;
+      const jx = (((tick + i * 7) % 5) - 2) * 3;
+      const y0 = (i / bands) * H;
+      const hh = H / bands;
+      const off = (1 - prog) * W * (i % 2 ? 1 : -1);
+      const sk = H * 0.08;
+      for (const [dx, col] of [[-9, "rgba(255,40,120,0.42)"], [9, "rgba(40,220,255,0.42)"], [0, "rgba(10,6,24,0.35)"]] as [number, string][]) {
+        c.fillStyle = col;
+        c.beginPath();
+        c.moveTo(off + dx + jx, y0);
+        c.lineTo(off + dx + jx + W, y0);
+        c.lineTo(off + dx + jx + W - sk, y0 + hh);
+        c.lineTo(off + dx + jx - sk, y0 + hh);
+        c.closePath();
+        c.fill();
+      }
+      c.strokeStyle = "#000";
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(off + jx, y0);
+      c.lineTo(off + jx - sk, y0 + hh);
+      c.stroke();
+    }
+    // The mandala.
     c.save();
     c.translate(W / 2, H / 2);
+    c.globalCompositeOperation = "lighter";
+    const R = Math.min(W, H) * 0.46 * (0.2 + e * 0.9);
+    const rot = performance.now() * 0.0006;
     c.lineCap = "round";
-    const R = Math.hypot(W, H) / 2;
-    for (const s of this.streaks) {
-      s.r += dt0(s.v) * (0.2 + k * k * 3);
-      if (s.r > 1.2) {
-        s.r = 0.02;
+    for (let ring = 0; ring < 5; ring++) {
+      const r = R * (0.34 + ring * 0.16);
+      c.strokeStyle = ring % 2 ? "rgba(255,196,107,0.85)" : "rgba(255,150,40,0.9)";
+      c.lineWidth = 1.5 + (ring === 2 ? 2 : 0);
+      c.setLineDash(ring % 2 ? [3, 11] : [26, 12, 4, 12]);
+      c.lineDashOffset = rot * 800 * (ring % 2 ? 1 : -1);
+      c.beginPath();
+      c.arc(0, 0, r, 0, TAU);
+      c.stroke();
+    }
+    c.setLineDash([]);
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * TAU - rot * 1.4;
+      const big = i % 4 === 0;
+      c.strokeStyle = "rgba(255,200,120,0.9)";
+      c.lineWidth = big ? 2.4 : 1.2;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * R * 1.12, Math.sin(a) * R * 1.12);
+      c.lineTo(Math.cos(a) * R * (big ? 1.3 : 1.22), Math.sin(a) * R * (big ? 1.3 : 1.22));
+      c.stroke();
+    }
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * TAU + rot;
+      c.strokeStyle = "rgba(255,170,60,0.4)";
+      c.beginPath();
+      c.moveTo(Math.cos(a) * R * 0.3, Math.sin(a) * R * 0.3);
+      c.lineTo(Math.cos(a) * R * 0.9, Math.sin(a) * R * 0.9);
+      c.stroke();
+    }
+    for (const s of this.sparks) {
+      s.r += 0.012 * s.v * (0.4 + e * 2);
+      if (s.r > 1) {
+        s.r = 0;
         s.a = Math.random() * TAU;
       }
-      const r0 = s.r * R;
-      const r1 = r0 + (6 + k * k * 160) * s.r;
-      c.strokeStyle = this.tint;
-      c.globalAlpha = Math.min(1, s.r * 1.6);
-      c.lineWidth = 1 + s.r * 2.5;
+      const a = s.a + s.r * 3 * s.v;
+      const r0 = R * (1.1 + s.r * 1.3);
+      c.strokeStyle = `rgba(255,${150 + Math.floor(s.r * 90)},60,${1 - s.r})`;
+      c.lineWidth = 1.5;
       c.beginPath();
-      c.moveTo(Math.cos(s.a) * r0, Math.sin(s.a) * r0);
-      c.lineTo(Math.cos(s.a) * r1, Math.sin(s.a) * r1);
+      c.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      c.lineTo(Math.cos(a + 0.05) * (r0 + 14 + s.r * 22), Math.sin(a + 0.05) * (r0 + 14 + s.r * 22));
       c.stroke();
     }
     c.restore();
-    c.globalAlpha = 1;
-    if (k > 0.78) {
-      c.fillStyle = `rgba(255,255,255,${(k - 0.78) / 0.22})`;
+    if (k > 0.82) {
+      c.fillStyle = `rgba(255,255,255,${Math.min(1, (k - 0.82) / 0.18)})`;
       c.fillRect(0, 0, W, H);
     }
   }
 
-  private drawLeader(c: CanvasRenderingContext2D, W: number, H: number, g: Dim): void {
-    c.fillStyle = "#14130f";
+  private drawIntro(c: CanvasRenderingContext2D, W: number, H: number, g: Dim): void {
+    const fade = this.t < 1.5 ? 1 : 1 - (this.t - 1.5) / 0.4;
+    const inK = Math.min(1, this.t / 0.5);
+    c.fillStyle = `rgba(0,0,0,${0.55 * fade})`;
     c.fillRect(0, 0, W, H);
-    const cx = W / 2;
-    const cy = H / 2;
-    const r = Math.min(W, H) * 0.3;
-    c.strokeStyle = "rgba(235,225,200,0.8)";
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(cx, cy, r, 0, TAU);
-    c.moveTo(cx - r * 1.25, cy);
-    c.lineTo(cx + r * 1.25, cy);
-    c.moveTo(cx, cy - r * 1.25);
-    c.lineTo(cx, cy + r * 1.25);
-    c.stroke();
-    const n = 3 - Math.floor(this.t / 0.8);
-    const f = (this.t % 0.8) / 0.8;
-    // The sweeping arm of an old film leader.
-    c.fillStyle = "rgba(235,225,200,0.18)";
-    c.beginPath();
-    c.moveTo(cx, cy);
-    c.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + f * TAU);
-    c.fill();
-    c.fillStyle = "rgba(235,225,200,0.92)";
-    c.font = `700 ${Math.round(r * 1.2)}px Georgia, serif`;
+    c.globalAlpha = Math.max(0, fade) * inK;
     c.textAlign = "center";
-    c.textBaseline = "middle";
-    if (n > 0) c.fillText(String(n), cx, cy);
-    c.textBaseline = "alphabetic";
-    c.font = `700 ${Math.round(H * 0.026)}px system-ui`;
     c.fillStyle = this.tint;
-    c.fillText(`${g.genre.toUpperCase()} · ${g.name.toUpperCase()}`, cx, cy - r * 1.5);
-    c.fillStyle = "rgba(235,225,200,0.7)";
-    c.font = `400 ${Math.round(H * 0.024)}px Georgia, serif`;
-    c.fillText(g.hint, cx, cy + r * 1.6);
-    for (let i = 0; i < 220; i++) {
-      c.fillStyle = `rgba(255,255,255,${Math.random() * 0.12})`;
-      c.fillRect(Math.random() * W, Math.random() * H, 2, 2);
-    }
-    if (Math.random() < 0.3) {
-      c.fillStyle = "rgba(255,255,255,0.1)";
-      c.fillRect(Math.random() * W, 0, 1.5, H);
-    }
+    c.font = `700 ${Math.round(H * 0.022)}px system-ui`;
+    c.fillText(`SIDE QUEST · ${g.genre.toUpperCase()}`, W / 2, H / 2 - H * 0.07);
+    c.fillStyle = "#fff";
+    c.font = `400 ${Math.round(H * 0.11)}px Georgia, serif`;
+    c.fillText(g.name, W / 2, H / 2 + H * 0.02);
+    c.fillStyle = "rgba(255,255,255,0.75)";
+    c.font = `400 ${Math.round(H * 0.026)}px Georgia, serif`;
+    c.fillText(g.hint, W / 2, H / 2 + H * 0.09);
+    c.globalAlpha = 1;
   }
 
   private drawHud(c: CanvasRenderingContext2D, W: number, H: number, g: Dim): void {
@@ -280,8 +367,4 @@ export class DimHost {
     c.fillText(`${Math.round(g.score)}`, W / 2, H / 2 + H * 0.07);
     c.globalAlpha = 1;
   }
-}
-
-function dt0(v: number): number {
-  return v * 0.016;
 }

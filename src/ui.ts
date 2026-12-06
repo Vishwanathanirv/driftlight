@@ -62,7 +62,7 @@ export class UI {
         <div class="place"><b id="pname"></b><div class="pips" id="pips"></div><div class="quests" id="quests"></div><div class="gigs" id="gigs"></div></div>
         <div class="compass" id="compass"></div>
         <div class="banner" id="banner"><b></b><span></span></div>
-        <div class="tools"><button class="btn" id="b-cam">Camera</button><button class="btn" id="b-j">Journal</button><button class="btn" id="b-snd">Sound</button></div>
+        <div class="tools"><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
         <div class="gust" id="gust"><i></i></div>
         <div class="touch"><button class="btn" id="b-boost">Gust</button></div>
@@ -77,7 +77,7 @@ export class UI {
       <div class="journal" id="journal"></div>
       <div class="over" id="over"></div>
       <div class="fade" id="fade"></div>
-      <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Seven worlds. Something follows.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
+      <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Search for the last light.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
     this.cap = $("#cap");
     this.choices = $("#choices");
     this.toastEl = $("#toast");
@@ -110,7 +110,7 @@ export class UI {
     };
     mk(started ? "Continue" : "Begin", true);
     if (started) mk("New journey", false);
-    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Fly into a swirling gateway to change genre. On a phone: drag to steer.";
+    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Portals cross between worlds. Blue-white stones offer side quests. One hit and it is over. On a phone: drag to steer.";
     for (let i = 0; i < 6; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
@@ -240,11 +240,11 @@ export class UI {
   }
 
   setCamLabel(mode: string): void {
-    $("#b-cam").textContent = `Camera · ${mode}`;
+    $("#b-cam").title = `Camera · ${mode}`;
   }
 
   setSound(on: boolean): void {
-    $("#b-snd").textContent = on ? "Sound on" : "Sound off";
+    $("#b-snd").classList.toggle("off", !on);
   }
 
   toast(text: string, ms = 2600): void {
