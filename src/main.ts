@@ -8,7 +8,7 @@ import { Hazards } from "./hazards";
 import { Companion } from "./companion";
 import { Warp } from "./warp";
 import { Jobs } from "./jobs";
-import { JOB_NAMES, VERSES } from "./verses";
+import { VERSES } from "./verses";
 import { Portal } from "./portal";
 import { Env } from "./env";
 import { Post } from "./post";
@@ -49,6 +49,7 @@ scene.add(hazards.group, wick.group);
 const HULL = 1;
 let hull = HULL;
 let invulnT = 0;
+let hurtLock = 0;
 let dead = false;
 let deadT = 0;
 let gateCool = 0;
@@ -134,6 +135,7 @@ window.addEventListener("keydown", (e) => {
     e.preventDefault();
     toggleJournal(!journalOpen);
   } else if (e.code === "Escape") toggleJournal(false);
+  else if (e.code === "KeyR") rewind();
   else if (e.code === "KeyM") {
     save.sound = !save.sound;
     sound.setEnabled(save.sound);
@@ -381,7 +383,7 @@ function heal(n: number): void {
 }
 
 function hurt(_kind: string, fx = 0, fz = 0): void {
-  if (invulnT > 0 || dead) return;
+  if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
   hull--;
   invulnT = 1.8;
   rig.shake = Math.max(rig.shake, 0.9);
@@ -415,7 +417,38 @@ function die(): void {
 
 function showGameOver(): void {
   const sparks = save.got.reduce((a, b) => a + b, 0);
-  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit`, `${save.shine} shine kept`], respawn);
+  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit`, `${save.shine} shine kept`], respawn, canRewind() ? rewind : null);
+}
+
+/** Time runs backwards for a moment: the last seconds replay in reverse and whatever was hunting you is undone. */
+const trail: { x: number; y: number; z: number; yaw: number; pitch: number; speed: number }[] = [];
+let trailT = 0;
+let rewindCharge = 1;
+let rewinding = 0;
+let rewindFrom = 0;
+const REWIND_S = 1.2;
+const canRewind = (): boolean => playing && rewindCharge >= 1 && rewinding <= 0 && trail.length > 24 && !dims_travelling();
+function dims_travelling(): boolean {
+  return warp.active;
+}
+function rewind(): void {
+  if (!canRewind()) return;
+  rewindCharge = 0;
+  rewinding = REWIND_S;
+  rewindFrom = trail.length - 1;
+  if (dead) {
+    dead = false;
+    hull = HULL;
+    ui.hideOver();
+  }
+  hazards.clear();
+  hurtLock = REWIND_S + 2.6;
+  ui.setBars(true);
+  barsT = REWIND_S + 0.4;
+  sound.rewind();
+  flashV = 0.5;
+  rig.shake = 0.4;
+  ui.toast("Rewind", 1800);
 }
 
 function respawn(): void {
@@ -442,7 +475,7 @@ function portalDest(i: number): number {
   return j === STILL && game.litCount() < 6 ? 0 : j;
 }
 const gates: { x: number; y: number; z: number; dest: number; portal: Portal }[] = [];
-const quests: { x: number; y: number; z: number; job: string; mesh: THREE.Group }[] = [];
+const quests: { x: number; y: number; z: number; jobs: string[]; mesh: THREE.Group }[] = [];
 for (let i = 0; i < PLACE_COUNT; i++) {
   const b = beaconPos(i);
   const x = b.x + Math.cos(2.4) * (i === STILL ? 200 : 300);
@@ -456,7 +489,7 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   const qx = b.x + Math.cos(4.0) * 260;
   const qz = b.z + Math.sin(4.0) * 260;
   const qy = Math.max(groundHeight(qx, qz), 0) + 60;
-  const job = VERSES[i].job;
+  const jobList = VERSES[i].jobs;
   const col = new THREE.Color(PLACES[i].accent);
   const mesh = new THREE.Group();
   mesh.add(new THREE.Mesh(new THREE.OctahedronGeometry(11, 0), new THREE.MeshBasicMaterial({ color: col, toneMapped: false })));
@@ -466,7 +499,7 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   mesh.add(beam);
   mesh.position.set(qx, qy, qz);
   scene.add(mesh);
-  quests.push({ x: qx, y: qy, z: qz, job, mesh });
+  quests.push({ x: qx, y: qy, z: qz, jobs: jobList, mesh });
 }
 
 /** Cross to another world: mandala, halftone, white-out, and we are there. */
@@ -524,11 +557,17 @@ const jobs = new Jobs(bursts, {
   say(line) {
     ui.toast(line, 3000);
   },
+  ambush(n) {
+    hazards.ambush(craft, n);
+    sound.hit("warn");
+    ui.toast("Mines closing in", 2200);
+  },
 });
 scene.add(jobs.group);
 
-function startJob(id: string): void {
-  if (jobs.active || dead) return;
+function startJob(list: string | string[]): void {
+  if (jobs.active || dead || rewinding > 0) return;
+  const id = Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list;
   gateCool = 6;
   jobs.start(id, craft);
 }
@@ -715,8 +754,27 @@ function frame(now: number): void {
     input.slow = false;
     if (craft.pos.y < 80) craft.pos.y = 80;
   }
-  if (!paused) {
+  if (rewinding > 0) {
+    rewinding = Math.max(0, rewinding - dt);
+    const p = 1 - rewinding / REWIND_S;
+    const idx = Math.max(0, Math.round(rewindFrom - p * Math.min(rewindFrom, 64)));
+    const s = trail[idx];
+    craft.pos.set(s.x, s.y, s.z);
+    craft.yaw = s.yaw;
+    craft.pitch = s.pitch;
+    craft.speed = s.speed;
+    if (rewinding <= 0) trail.length = idx + 1;
+  }
+  hurtLock = Math.max(0, hurtLock - dt);
+  if (!paused && rewinding <= 0) {
     craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
+    trailT += dt;
+    if (playing && trailT >= 0.05) {
+      trailT = 0;
+      trail.push({ x: craft.pos.x, y: craft.pos.y, z: craft.pos.z, yaw: craft.yaw, pitch: craft.pitch, speed: craft.speed });
+      if (trail.length > 130) trail.shift();
+    }
+    rewindCharge = Math.min(1, rewindCharge + dt / 40);
     if (playing) {
       game.update(dt, craft, time, hooks, fps);
       const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30 || !!jobs.active, lit: save.lit, pulse: sound.pulse };
@@ -725,7 +783,7 @@ function frame(now: number): void {
       if (craft.pos.y - Math.max(craft.contact.ground, 0) < 26) lowAcc += dt;
       if (flyAcc > 0.25) (missions.notify("fly", flyAcc), (flyAcc = 0));
       if (lowAcc > 1) (missions.notify("low", lowAcc), (lowAcc = 0));
-      const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending, 0.55 + 0.08 * game.litCount());
+      const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending, 0.85 + 0.1 * game.litCount());
       if (hit) hurt(hit.kind, hit.x, hit.z);
       nearD = hazards.nearestAhead(craft);
       if (nearD < 230 && alertT <= 0) {
@@ -745,7 +803,7 @@ function frame(now: number): void {
       }
       for (const q of quests) {
         q.mesh.rotation.y += dt * 0.9;
-        if (gateCool <= 0 && !dead && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startJob(q.job);
+        if (gateCool <= 0 && !dead && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startJob(q.jobs);
       }
     }
   }
@@ -764,7 +822,11 @@ function frame(now: number): void {
   } else lensK = Math.min(1, lensK + dt * 1.1);
   applyLens(env.style, LENSES[curLens], playing ? lensK : 0.4, sound.pulse);
   const es = env.style;
-  es.glitch += events.fx.glitch;
+  es.glitch += events.fx.glitch + (rewinding > 0 ? 0.35 : 0);
+  if (rewinding > 0) {
+    es.chroma += 0.9;
+    es.vignette += 0.25;
+  }
   es.vignette += events.fx.red * 0.35;
   es.tint[1] *= 1 - events.fx.red * 0.35;
   es.tint[2] *= 1 - events.fx.red * 0.4;
@@ -833,12 +895,13 @@ function frame(now: number): void {
   ambient.update(time, rig.cam.position, w);
   bursts.update(dt);
   ui.tick(dt);
-  sound.update(dt, w, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, events.tension);
+  sound.update(dt, w, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, events.tension, jobs.urgency);
   uiT += dt;
   if (playing && uiT > 0.1) {
     uiT = 0;
     ui.setGust(craft.gust);
     ui.setHull(hull, HULL);
+    ui.setRewind(rewindCharge);
     refreshHud(pi);
     const st = jobs.status() ?? events.status();
     if (st) ui.setBanner(jobs.active ?? events.active, st.title, st.info);
@@ -957,7 +1020,7 @@ function refreshHud(pi: number): void {
       qq = q;
     }
   }
-  if (qd < 2000) markers.push({ label: `Job · ${JOB_NAMES[qq.job]}`, bearing: bear(qq.x, qq.z) });
+  if (qd < 2000) markers.push({ label: "Job", bearing: bear(qq.x, qq.z) });
   const et = jobs.target() ?? events.target();
   if (et) markers.push({ label: "Event", bearing: bear(et.x, et.z) });
   ui.setQuests(rows);
@@ -986,7 +1049,7 @@ if (import.meta.env.DEV) {
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
     at: (x: number, y: number, z: number, yaw = 0) => { scarfReady = false; craft.reset(x, y, z, yaw); rig.snap(); props.update(x, z, 900, true); },
     begin: () => begin(true),
-    hooks, groundHeight, events, hazards, wick, warp, jobs, hurt, startJob, gates, quests, travel, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
+    hooks, groundHeight, events, hazards, wick, warp, jobs, hurt, startJob, gates, rewind, get rewindCharge() { return rewindCharge; }, quests, travel, get hull() { return hull; }, missions: () => missions, body, variants: () => variants,
     ev: (id: string) => events.force(id, craft, { place: dominant(w), safe: false, busy: false, lit: save.lit, pulse: 0 }),
   };
 }

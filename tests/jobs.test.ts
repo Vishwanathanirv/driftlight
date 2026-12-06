@@ -14,6 +14,7 @@ const mk = () => {
     end: (id, win) => log.push(`end:${id}:${win}`),
     hit: (k) => hits.push(k),
     shake() {},
+    ambush() {},
     say() {},
   });
   return { jobs, log, hits };
@@ -22,11 +23,11 @@ const mk = () => {
 describe("verses", () => {
   it("gives every world a genre and a job", () => {
     expect(VERSES).toHaveLength(PLACE_COUNT);
-    for (const v of VERSES) expect(JOB_NAMES[v.job]).toBeTruthy();
+    for (const v of VERSES) for (const j of v.jobs) expect(JOB_NAMES[j]).toBeTruthy();
   });
   it("uses at least four different handling modes and six jobs", () => {
     expect(new Set(VERSES.map((v) => v.mode)).size).toBeGreaterThanOrEqual(3);
-    expect(new Set(VERSES.map((v) => v.job)).size).toBeGreaterThanOrEqual(6);
+    expect(new Set(VERSES.flatMap((v) => v.jobs)).size).toBeGreaterThanOrEqual(8);
   });
 });
 
@@ -85,5 +86,34 @@ describe("jobs", () => {
     expect(jobs.group.children).toHaveLength(0);
     expect(jobs.active).toBeNull();
     void THREE;
+  });
+});
+
+describe("more jobs", () => {
+  it("the pursuit is won by staying on the runner", () => {
+    const { jobs, log } = mk();
+    const c = new Craft();
+    c.reset(0, 120, -3000, 0);
+    jobs.start("chase", c);
+    for (let i = 0; i < 20 * 30 && jobs.active; i++) {
+      const t = jobs.target();
+      if (t) c.pos.set(t.x, t.y, t.z);
+      jobs.update(1 / 30, c, i / 30);
+    }
+    expect(log).toContain("end:chase:true");
+  });
+  it("the gauntlet calls mines in", () => {
+    let mines = 0;
+    const jobs = new Jobs({ burst() {}, spawn() {} } as unknown as Bursts, { start() {}, end() {}, hit() {}, shake() {}, say() {}, ambush: () => mines++ });
+    const c = new Craft();
+    c.reset(0, 120, -3000, 0);
+    jobs.start("gauntlet", c);
+    for (let n = 0; n < 40 && jobs.active; n++) {
+      const t = jobs.target();
+      if (!t) break;
+      c.pos.copy(t);
+      jobs.update(1 / 30, c, n);
+    }
+    expect(mines).toBe(2);
   });
 });

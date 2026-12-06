@@ -194,3 +194,22 @@ button { font: inherit; color: inherit; }
 .tools .btn.ic.off .w { display: none; }
 .tools .btn.ic.off svg { opacity: 0.45; }
 .hull { display: none; }
+
+/* Legible on every background: soft dark scrims behind all type, harder shadows on the type itself. */
+.place { left: 0; top: 0; padding: 18px 90px 14px 22px; background: linear-gradient(90deg, rgba(3,5,9,0.72) 0%, rgba(3,5,9,0.5) 62%, rgba(3,5,9,0) 100%); border-bottom-right-radius: 28px; }
+.place b, .quests, .gigs, .quests div, .gigs div, .mk, .hint, .toast, .banner, .caption { text-shadow: 0 0 2px #000, 0 1px 3px rgba(0,0,0,0.95), 0 0 16px rgba(0,0,0,0.9); }
+.quests, .gigs { color: #f6f0e2; }
+.gigs { color: #e7dfcf; }
+.compass { background: linear-gradient(rgba(3,5,9,0.55), rgba(3,5,9,0)); padding: 2px 8px 0; box-sizing: content-box; margin-left: -8px; }
+.caption { padding: 16px 28px; background: radial-gradient(ellipse at center, rgba(3,5,9,0.72) 0%, rgba(3,5,9,0.5) 52%, rgba(3,5,9,0) 76%); }
+.banner { padding: 12px 34px 14px; background: radial-gradient(ellipse at center, rgba(3,5,9,0.7) 0%, rgba(3,5,9,0.42) 55%, rgba(3,5,9,0) 78%); }
+.toast { padding: 10px 26px; background: radial-gradient(ellipse at center, rgba(3,5,9,0.7) 0%, rgba(3,5,9,0.45) 55%, rgba(3,5,9,0) 80%); white-space: nowrap; }
+.hint { padding: 8px 20px; background: radial-gradient(ellipse at center, rgba(3,5,9,0.6), rgba(3,5,9,0) 75%); }
+.ptitle { padding: 30px 0; background: radial-gradient(ellipse at center, rgba(3,5,9,0.55) 0%, rgba(3,5,9,0) 70%); }
+.tools .btn.ic { background: rgba(3,5,9,0.62); border-color: rgba(243,236,220,0.35); }
+.rwm { position: absolute; left: 22px; bottom: 36px; display: flex; align-items: center; gap: 10px; font: 700 9px / 1 var(--sans); letter-spacing: 0.34em; text-transform: uppercase; color: var(--soft); text-shadow: 0 0 3px #000; }
+.rwm i { display: block; width: 90px; height: 3px; background: rgba(243,236,220,0.5); border-radius: 3px; transform-origin: left; }
+.rwm i::before { content: ""; }
+.rwm.ready { color: #ffe9b0; }
+.rwm.ready i { box-shadow: 0 0 12px #ffd166; background: #ffd166; }
+.ov .ob { display: flex; gap: 12px; justify-content: center; margin-top: 8px; }

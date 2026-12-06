@@ -8,6 +8,9 @@ export class Sound {
   private wind!: GainNode;
   private windF!: BiquadFilterNode;
   private tick!: GainNode;
+  private shep: { o: OscillatorNode; g: GainNode }[] = [];
+  private shepPh = 0;
+  private clockT = 0;
   enabled = true;
 
   start(): void {
@@ -39,6 +42,19 @@ export class Sound {
     this.tick = ctx.createGain();
     this.tick.gain.value = 1;
     this.tick.connect(this.master);
+    // An endless rising tone: six octaves of sine under a bell curve. It only speaks when the pressure does.
+    const sg = ctx.createGain();
+    sg.gain.value = 0.05;
+    sg.connect(this.master);
+    for (let i = 0; i < 6; i++) {
+      const o = ctx.createOscillator();
+      o.type = "sine";
+      const g = ctx.createGain();
+      g.gain.value = 0;
+      o.connect(g).connect(sg);
+      o.start();
+      this.shep.push({ o, g });
+    }
   }
 
   setEnabled(on: boolean): void {
@@ -47,10 +63,25 @@ export class Sound {
   }
 
   /** Called every frame: the score follows the world you are in and how hot things are. */
-  update(_dt: number, w: readonly number[], speed01: number, boost: number, tension: number): void {
+  update(dt: number, w: readonly number[], speed01: number, boost: number, tension: number, urgency = -1): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
+    const press = Math.max(tension * 0.8, urgency > 0 ? urgency : 0);
+    this.shepPh = (this.shepPh + dt * (0.04 + press * 0.22)) % 6;
+    this.shep.forEach((s, i) => {
+      const x = (i + this.shepPh) % 6;
+      s.o.frequency.setTargetAtTime(41 * 2 ** x, t, 0.05);
+      s.g.gain.setTargetAtTime(press * Math.exp(-((x - 3) ** 2) / 2.6), t, 0.2);
+    });
+    if (urgency >= 0) {
+      this.clockT -= dt;
+      if (this.clockT <= 0) {
+        this.clockT = 0.95 - 0.62 * urgency;
+        this.pluck(1900 + urgency * 700, 0.05 + urgency * 0.05, "square", 0.035);
+        this.pluck(110, 0.07, "sine", 0.12);
+      }
+    }
     this.score.setMix(w, tension, speed01);
     this.wind.gain.setTargetAtTime(0.02 + speed01 * 0.14 + boost * 0.12, t, 0.15);
     this.windF.frequency.setTargetAtTime(300 + speed01 * 1700 + boost * 1200, t, 0.2);
@@ -168,6 +199,11 @@ export class Sound {
   }
 
   /** A short hit for events: low for danger, bright for a win. */
+  rewind(): void {
+    if (!this.ctx) return;
+    for (let k = 0; k < 14; k++) window.setTimeout(() => this.pluck(this.score.note(13 - k, 3), 0.07, "triangle", 0.5), k * 55);
+  }
+
   hit(kind: "warn" | "win" | "lose" | "rift"): void {
     if (!this.ctx) return;
     if (kind === "warn") {

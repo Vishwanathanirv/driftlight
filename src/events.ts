@@ -101,13 +101,13 @@ export class Events {
   private pick(ctx: Ctx): string {
     const quiet = ctx.place === STILL;
     const bag: [string, number][] = [
-      ["hush", quiet ? 0 : 3],
+      ["hush", quiet ? 0 : 3.4],
       ["rival", quiet ? 0 : 2],
       ["melody", 2],
       ["signal", 2],
       ["wind", quiet ? 0 : 1.5],
       ["rift", 2.6],
-      ["ambush", quiet ? 0 : 2.2],
+      ["ambush", quiet ? 0 : 3],
       ["drop", 2],
     ];
     let sum = 0;

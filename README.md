@@ -32,6 +32,14 @@ Jobs start when you fly into a contact beam. They play in the world, with no sep
 
 Portals cross between worlds.
 
+## Time
+
+R rewinds about three seconds, undoes what was hunting you and recharges in forty. It can also be spent from the game-over screen. A rising tone and a ticking clock build as a job runs out of time.
+
+## Difficulty
+
+Medium to hard. One lethal hit ends the run. Every world offers two jobs: flight rings or a gauntlet through mines, a race or a pursuit, a hunt, a heist or a delivery, and a run from the Colossus.
+
 ## Obstacles
 
 Spires, orbiting spikes, timed light curtains and mines that come for you. One hit ends the run.

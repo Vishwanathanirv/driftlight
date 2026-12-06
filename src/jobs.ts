@@ -10,6 +10,7 @@ export interface JobHooks {
   hit(kind: string, x: number, z: number): void;
   shake(v: number): void;
   say(line: string): void;
+  ambush(n: number): void;
 }
 
 type Result = 0 | 1 | 2;
@@ -25,6 +26,8 @@ interface Job {
   info(): string;
   target(): THREE.Vector3 | null;
   fire?(c: Craft): void;
+  /** 0 calm .. 1 out of time. */
+  urgency?(): number;
 }
 
 const gnd = (x: number, z: number): number => Math.max(groundHeight(x, z), SEA);
@@ -69,6 +72,10 @@ export class Jobs {
     if (this.cur) this.finish(2, true);
   }
 
+  get urgency(): number {
+    return this.cur?.urgency ? this.cur.urgency() : -1;
+  }
+
   fire(c: Craft): void {
     this.cur?.fire?.(c);
   }
@@ -77,11 +84,14 @@ export class Jobs {
     if (this.cur) this.finish(2, true);
     const make: Record<string, () => Job> = {
       hoops: () =>
-        this.course(c, { id: "hoops", title: "Sky Course", line: "Fly every ring. Dive for speed.", count: 8, step: 250, bend: 0.5, radius: 24, height: (x, z) => gnd(x, z) + rnd(40, 110), time: 62, bank: 0, shine: 14, win: "Course flown." }),
+        this.course(c, { id: "hoops", title: "Sky Course", line: "Fly every ring. Dive for speed.", count: 8, step: 250, bend: 0.5, radius: 22, height: (x, z) => gnd(x, z) + rnd(40, 110), time: 52, bank: 0, shine: 14, win: "Course flown." }),
+      gauntlet: () =>
+        this.course(c, { id: "gauntlet", title: "Gauntlet", line: "Rings through a minefield. They close in at three and six.", count: 8, step: 230, bend: 0.55, radius: 21, height: (x, z) => gnd(x, z) + rnd(30, 80), time: 58, bank: 0, shine: 22, win: "Through the wire.", mines: [2, 5] }),
+      chase: () => this.chase(c),
       race: () =>
-        this.course(c, { id: "race", title: "Street Race", line: "Gates on the ground. W to push, S to brake.", count: 9, step: 190, bend: 0.65, radius: 20, height: (x, z) => gnd(x, z) + 6, time: 52, bank: 0, shine: 14, win: "Across the line." }),
+        this.course(c, { id: "race", title: "Street Race", line: "Gates on the ground. W to push, S to brake.", count: 9, step: 190, bend: 0.75, radius: 18, height: (x, z) => gnd(x, z) + 6, time: 43, bank: 0, shine: 16, win: "Across the line." }),
       courier: () =>
-        this.course(c, { id: "courier", title: "Delivery", line: "Pick up. Two drops. The clock resets at each.", count: 3, step: 620, bend: 0.7, radius: 30, height: (x, z) => gnd(x, z) + 8, time: 46, bank: 38, shine: 16, win: "Delivered.", beam: true }),
+        this.course(c, { id: "courier", title: "Delivery", line: "Pick up. Two drops. The clock resets at each.", count: 3, step: 620, bend: 0.7, radius: 30, height: (x, z) => gnd(x, z) + 8, time: 40, bank: 31, shine: 18, win: "Delivered.", beam: true }),
       gunship: () => this.hunt(c),
       stealth: () => this.heist(c),
       escape: () => this.run(c),
@@ -134,7 +144,7 @@ export class Jobs {
   // ---------------------------------------------------------------- rings: course, race and delivery
   private course(
     c: Craft,
-    o: { id: string; title: string; line: string; count: number; step: number; bend: number; radius: number; height: (x: number, z: number) => number; time: number; bank: number; shine: number; win: string; beam?: boolean },
+    o: { id: string; title: string; line: string; count: number; step: number; bend: number; radius: number; height: (x: number, z: number) => number; time: number; bank: number; shine: number; win: string; beam?: boolean; mines?: number[] },
   ): Job {
     const pts: THREE.Vector3[] = [];
     let yaw = c.yaw;
@@ -196,6 +206,7 @@ export class Jobs {
       loseLine: "Out of time.",
       shine: o.shine,
       target: () => (k < pts.length ? pts[k] : null),
+      urgency: () => Math.max(0, Math.min(1, 1 - left / 18)),
       info: () => `${label[k] ? label[k] + " · " : ""}${Math.min(k + 1, o.count)}/${o.count} · ${Math.ceil(left)} s`,
       update(dt, cr, time) {
         left -= dt;
@@ -212,6 +223,7 @@ export class Jobs {
           left += o.bank;
           cr.gust = Math.min(1, cr.gust + 0.12);
           if (k >= pts.length) return 1;
+          if (o.mines?.includes(k)) self.hooks.ambush(7);
           rings[k].ring.material = hot;
           self.hooks.shake(0.15);
         }
@@ -222,7 +234,7 @@ export class Jobs {
 
   // ---------------------------------------------------------------- the hunt: a gunship genre
   private hunt(c: Craft): Job {
-    const N = 7;
+    const N = 8;
     const drones: { m: THREE.Mesh; hp: number; ang: number; r: number; y: number; fire: number; cx: number; cz: number; sp: number }[] = [];
     const body = this.geo(new THREE.OctahedronGeometry(7, 0).scale(1.4, 0.7, 1.4));
     const bm = this.mat(new THREE.MeshStandardMaterial({ color: 0x14141c, emissive: new THREE.Color(0xff3d6e), emissiveIntensity: 0.9, flatShading: true, roughness: 0.5 }));
@@ -239,7 +251,7 @@ export class Jobs {
     const theirs = this.glow(0xff5a6e, 1);
     const bolts: { m: THREE.Mesh; v: THREE.Vector3; life: number; own: boolean; tgt: number }[] = [];
     let cool = 0;
-    let left = 80;
+    let left = 70;
     const tmp = new THREE.Vector3();
     const self = this;
     const shoot = (from: THREE.Vector3, to: THREE.Vector3, speed: number, own: boolean, tgt: number): void => {
@@ -253,7 +265,7 @@ export class Jobs {
     return {
       id: "gunship",
       title: "Hunt",
-      line: "Seven drones. Hold F to fire. Their shots can be outflown.",
+      line: "Eight drones. Hold F to fire. Their shots can be outflown.",
       winLine: "Sky clear.",
       loseLine: "They got away.",
       shine: 18,
@@ -270,6 +282,7 @@ export class Jobs {
         }
         return b ? (b as THREE.Mesh).position : null;
       },
+      urgency: () => Math.max(0, Math.min(1, 1 - left / 20)),
       info: () => `${alive()} left · ${Math.ceil(left)} s`,
       fire(cr) {
         if (cool > 0) return;
@@ -305,8 +318,8 @@ export class Jobs {
           d.m.rotation.y += dt * 1.6;
           d.fire -= dt;
           if (d.fire <= 0 && d.m.position.distanceTo(cr.pos) < 620) {
-            d.fire = rnd(4.2, 6.5);
-            shoot(d.m.position, cr.pos.clone().addScaledVector(cr.fwd, cr.speed * 0.25), 92, false, -1);
+            d.fire = rnd(3.4, 5.4);
+            shoot(d.m.position, cr.pos.clone().addScaledVector(cr.fwd, cr.speed * 0.4), 102, false, -1);
           }
         });
         for (let i = bolts.length - 1; i >= 0; i--) {
@@ -352,7 +365,7 @@ export class Jobs {
     const tg = this.geo(new THREE.OctahedronGeometry(5, 0).scale(0.8, 1.3, 0.8));
     const tm = this.glow(0xffd166, 1);
     const sentries: { g: THREE.Group; p: THREE.Vector3; yaw: number; sp: number }[] = [];
-    const L = 170;
+    const L = 190;
     const half = 0.3;
     const coneGeo = this.geo(new THREE.ConeGeometry(L * Math.tan(half), L, 20, 1, true));
     coneGeo.translate(0, -L / 2, 0);
@@ -381,13 +394,14 @@ export class Jobs {
       sg.children[0].position.y = -10;
       sg.add(cone);
       this.track(sg);
-      sentries.push({ g: sg, p: sg.position.clone(), yaw: rnd(0, Math.PI * 2), sp: (i % 2 ? 1 : -1) * rnd(0.45, 0.7) });
+      sentries.push({ g: sg, p: sg.position.clone(), yaw: rnd(0, Math.PI * 2), sp: (i % 2 ? 1 : -1) * rnd(0.6, 0.9) });
     }
     let seen = 0;
-    let left = 110;
+    let left = 95;
     const self = this;
     return {
       id: "stealth",
+      urgency: () => Math.max(0, Math.min(1, 1 - left / 18)),
       title: "Heist",
       line: "Take three tomes. Stay out of the red light. One look and it is over.",
       winLine: "Clean.",
@@ -413,7 +427,7 @@ export class Jobs {
         }
         seen = inCone ? seen + dt : Math.max(0, seen - dt * 1.4);
         cm.opacity = 0.2 + Math.min(0.5, seen * 0.5);
-        if (seen > 0.7) {
+        if (seen > 0.55) {
           self.hooks.hit("light", cr.pos.x, cr.pos.z);
           seen = 0;
           return 2;
@@ -450,8 +464,8 @@ export class Jobs {
     const eye = new THREE.Mesh(this.geo(new THREE.SphereGeometry(5, 8, 6)), this.glow(0xff2d55, 1));
     eye.position.set(0, 4, 21);
     mon.add(eye);
-    const bx = c.pos.x - Math.sin(c.yaw) * 340;
-    const bz = c.pos.z - Math.cos(c.yaw) * 340;
+    const bx = c.pos.x - Math.sin(c.yaw) * 290;
+    const bz = c.pos.z - Math.cos(c.yaw) * 290;
     mon.position.set(bx, gnd(bx, bz) + 30, bz);
     this.track(mon);
     const goal = new THREE.Vector3(c.pos.x + Math.sin(c.yaw) * 2300, 0, c.pos.z + Math.cos(c.yaw) * 2300);
@@ -467,6 +481,7 @@ export class Jobs {
     const tmp = new THREE.Vector3();
     return {
       id: "escape",
+      urgency: () => Math.max(0, Math.min(1, 1 - Math.hypot(mon.position.x - c.pos.x, mon.position.z - c.pos.z) / 300)),
       title: "Run",
       line: "Something big is awake behind you. Reach the green light.",
       winLine: "Out of reach.",
@@ -479,7 +494,7 @@ export class Jobs {
         tmp.set(cr.pos.x - mon.position.x, 0, cr.pos.z - mon.position.z);
         const d = tmp.length();
         tmp.divideScalar(Math.max(d, 1));
-        const sp = 60 + Math.min(34, t * 0.75);
+        const sp = 68 + Math.min(44, t * 0.9);
         mon.position.x += tmp.x * sp * dt;
         mon.position.z += tmp.z * sp * dt;
         mon.position.y += (gnd(mon.position.x, mon.position.z) + 30 + Math.sin(time * 5) * 2 - mon.position.y) * Math.min(1, dt * 4);
@@ -493,6 +508,66 @@ export class Jobs {
           return 2;
         }
         return 0;
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- the pursuit: a lure that runs
+  private chase(c: Craft): Job {
+    const lure = this.track(new THREE.Group());
+    lure.add(new THREE.Mesh(this.geo(new THREE.OctahedronGeometry(6, 0)), this.glow(0xffd166, 1)));
+    lure.add(new THREE.Mesh(this.geo(new THREE.TorusGeometry(11, 0.9, 6, 24)), this.glow(0xffd166, 0.7)));
+    const trail = this.track(new THREE.Mesh(this.geo(new THREE.CylinderGeometry(1.6, 1.6, 600, 6, 1, true)), this.glow(0xffd166, 0.25)));
+    const p = new THREE.Vector3(c.pos.x + Math.sin(c.yaw) * 220, 0, c.pos.z + Math.cos(c.yaw) * 220);
+    p.y = gnd(p.x, p.z) + 40;
+    let yaw = c.yaw;
+    let held = 0;
+    let left = 62;
+    let far = 0;
+    const self = this;
+    return {
+      id: "chase",
+      title: "Pursuit",
+      line: "Catch the runner. Stay on its tail until it stops fighting.",
+      winLine: "Caught.",
+      loseLine: "It got away.",
+      shine: 18,
+      urgency: () => Math.max(0, Math.min(1, 1 - left / 16)),
+      target: () => p,
+      info: () => `${Math.round(held * 10) / 10}/4 s · ${Math.ceil(left)} s`,
+      update(dt, cr, time) {
+        left -= dt;
+        const d = Math.hypot(cr.pos.x - p.x, cr.pos.z - p.z);
+        // It wanders, bends away from you when you close in, and is pulled back inside the world.
+        yaw += Math.sin(time * 0.7) * 0.5 * dt;
+        if (d < 110) yaw += Math.sign(Math.sin(time * 1.9)) * 1.3 * dt;
+        if (Math.hypot(p.x, p.z) > WORLD_R - 1500) {
+          let a = Math.atan2(-p.x, -p.z) - yaw;
+          while (a > Math.PI) a -= Math.PI * 2;
+          while (a < -Math.PI) a += Math.PI * 2;
+          yaw += a * 1.6 * dt;
+        }
+        const sp = 72 + Math.min(22, held * 6) + (d < 90 ? 20 : 0);
+        p.x += Math.sin(yaw) * sp * dt;
+        p.z += Math.cos(yaw) * sp * dt;
+        p.y += (gnd(p.x, p.z) + 38 + Math.sin(time * 2) * 10 - p.y) * Math.min(1, dt * 2);
+        lure.position.copy(p);
+        lure.rotation.y = time * 3;
+        trail.position.set(p.x - Math.sin(yaw) * 300, p.y, p.z - Math.cos(yaw) * 300);
+        trail.rotation.set(Math.PI / 2, 0, -yaw);
+        trail.rotation.order = "YXZ";
+        trail.rotation.set(Math.PI / 2, yaw, 0);
+        const near = cr.pos.distanceTo(p);
+        if (near < 52) {
+          held += dt;
+          if (held >= 4) {
+            self.bursts.burst(p.x, p.y, p.z, 40, 40, new THREE.Color(0xffd166));
+            return 1;
+          }
+        } else held = Math.max(0, held - dt * 0.6);
+        far = d > 650 ? far + dt : 0;
+        if (far > 7) return 2;
+        return left <= 0 ? 2 : 0;
       },
     };
   }

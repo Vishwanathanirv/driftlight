@@ -64,7 +64,7 @@ export class UI {
         <div class="banner" id="banner"><b></b><span></span></div>
         <div class="tools"><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
-        <div class="gust" id="gust"><i></i></div>
+        <div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><i></i></div>
         <div class="touch"><button class="btn" id="b-boost">Gust</button></div>
       </div>
       <div class="bars" id="bars"><i></i><i></i></div>
@@ -110,7 +110,7 @@ export class UI {
     };
     mk(started ? "Continue" : "Begin", true);
     if (started) mk("New journey", false);
-    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Each world plays its own genre. Portals cross between worlds. Beams offer jobs. F fires. One hit and it is over. On a phone: drag to steer.";
+    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Each world plays its own genre. Portals cross between worlds. Beams offer jobs. F fires. R rewinds time. One hit and it is over. On a phone: drag to steer.";
     for (let i = 0; i < 6; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
@@ -142,6 +142,12 @@ export class UI {
 
   setLit(lit: boolean[]): void {
     [...this.pips.children].forEach((p, i) => p.classList.toggle("on", !!lit[i]));
+  }
+
+  setRewind(k: number): void {
+    const el = $("#rwm");
+    ($("i", el) as HTMLElement).style.width = `${Math.round(k * 90)}px`;
+    el.classList.toggle("ready", k >= 1);
   }
 
   setGust(v: number): void {
@@ -181,11 +187,16 @@ export class UI {
   }
 
   /** Game over: shown in the style of the world you fell in. */
-  showOver(place: number, lines: string[], retry: () => void): void {
+  showOver(place: number, lines: string[], retry: () => void, rewind: (() => void) | null = null): void {
     const p = PLACES[place];
     this.overEl.className = `over on t-${p.id}`;
     this.overEl.style.setProperty("--ac", p.accent);
-    this.overEl.innerHTML = `<div class="ov"><h2>Game over</h2><p>${lines.join("<br>")}</p><button class="btn" id="ov-r">Back in</button></div>`;
+    this.overEl.innerHTML = `<div class="ov"><h2>Game over</h2><p>${lines.join("<br>")}</p><div class="ob"><button class="btn" id="ov-r">Back in</button>${rewind ? '<button class="btn" id="ov-w">Rewind · R</button>' : ""}</div></div>`;
+    if (rewind)
+      $("#ov-w").addEventListener("click", () => {
+        this.hideOver();
+        rewind();
+      });
     $("#ov-r").addEventListener("click", () => {
       this.hideOver();
       retry();
