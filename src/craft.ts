@@ -151,7 +151,7 @@ export function buildCraft(accent: THREE.Color): { group: THREE.Group; wingMat: 
   return { group, wingMat, scarf, pose };
 }
 
-export const CAMERAS = ["chase", "wide", "low", "cockpit", "drift", "top"] as const;
+export const CAMERAS = ["chase", "wide", "low", "cockpit", "drift", "top", "dutch", "orbit", "side", "dolly", "crane", "cine"] as const;
 export type CamMode = (typeof CAMERAS)[number];
 
 /** The camera rig: every mode is a spring on position and aim, so cuts glide instead of jump. */
@@ -165,6 +165,7 @@ export class Rig {
   private ay = new Damp();
   private az = new Damp();
   private fov = new Damp(66);
+  private tiltD = new Damp();
   private ready = false;
   /** A point to glance at for a moment (a discovery). */
   focus: THREE.Vector3 | null = null;
@@ -195,6 +196,8 @@ export class Rig {
     let look = 30;
     let side = 0;
     let fovT = 66 + sp * 16 + c.boosting * 12;
+    let direct = false;
+    let tilt = 0;
     const flat = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
     switch (this.mode) {
       case "wide":
@@ -222,6 +225,49 @@ export class Rig {
         dist = 0;
         break;
       }
+      case "dutch":
+        dist = 13;
+        up = 2.6;
+        look = 34;
+        tilt = 0.32 + Math.sin(time * 0.6) * 0.08;
+        fovT += 4;
+        break;
+      case "orbit": {
+        const a = this.orbit * 3.2 + c.yaw;
+        this.tgt.set(c.pos.x + Math.sin(a) * 21, c.pos.y + 5 + Math.sin(a * 0.5) * 4, c.pos.z + Math.cos(a) * 21);
+        direct = true;
+        fovT = 62;
+        break;
+      }
+      case "side": {
+        const rx = Math.cos(c.yaw);
+        const rz = -Math.sin(c.yaw);
+        this.tgt.set(c.pos.x + rx * 24 + f.x * 3, c.pos.y + 2.5, c.pos.z + rz * 24 + f.z * 3);
+        direct = true;
+        fovT = 54;
+        break;
+      }
+      case "dolly": {
+        // A vertigo shot: the camera pulls away while the lens zooms in.
+        const k = 1 - c.boosting * 0.7;
+        dist = 9 + 24 * k;
+        up = 3;
+        look = 26;
+        fovT = 100 - 56 * k;
+        break;
+      }
+      case "crane":
+        dist = 24;
+        up = 34 + Math.sin(time * 0.35) * 14;
+        look = 18;
+        fovT = 52;
+        break;
+      case "cine":
+        dist = 52 + sp * 16;
+        up = 2.4;
+        look = 40;
+        fovT = 36;
+        break;
       case "top":
         dist = 8;
         up = 70;
@@ -231,7 +277,7 @@ export class Rig {
       default:
         break;
     }
-    if (this.mode === "drift") {
+    if (this.mode === "drift" || direct) {
       // tgt set above
     } else {
       this.back.copy(flat).multiplyScalar(-dist);
@@ -240,7 +286,8 @@ export class Rig {
       this.tgt.set(c.pos.x + this.back.x + rightX * side, c.pos.y + up + (this.mode === "cockpit" ? 0 : -f.y * 6), c.pos.z + this.back.z + rightZ * side);
     }
     this.aim.set(c.pos.x + f.x * look, c.pos.y + f.y * look * 0.6, c.pos.z + f.z * look);
-    if (this.mode === "drift") this.aim.copy(c.pos);
+    if (this.mode === "drift" || this.mode === "orbit") this.aim.copy(c.pos);
+    if (this.mode === "side") this.aim.set(c.pos.x + f.x * 14, c.pos.y, c.pos.z + f.z * 14);
     if (this.focus && this.focusK > 0.01) {
       this.aim.lerp(this.focus, this.focusK * 0.7);
       this.tgt.y += this.focusK * 4;
@@ -261,7 +308,7 @@ export class Rig {
     this.cam.position.y += sh;
     this.cam.lookAt(this.ax.step(this.aim.x, dt, t * 0.7), this.ay.step(this.aim.y, dt, t * 0.7), this.az.step(this.aim.z, dt, t * 0.7));
     // The horizon leans with the turn: a little in the chase, none in the top view.
-    if (this.mode !== "top") this.cam.rotateZ(c.roll * (this.mode === "cockpit" ? 0.9 : 0.35));
+    if (this.mode !== "top") this.cam.rotateZ(c.roll * (this.mode === "cockpit" ? 0.9 : 0.35) + this.tiltD.step(tilt, dt, 0.5));
     this.cam.fov = this.fov.step(fovT, dt, 0.4);
     this.cam.updateProjectionMatrix();
     this.shake = Math.max(0, this.shake - dt * 1.6);

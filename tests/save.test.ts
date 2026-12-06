@@ -4,7 +4,7 @@ import { PLACE_COUNT } from "../src/places";
 
 describe("save", () => {
   it("cleans damaged data to a safe state", () => {
-    expect(clean(null)).toEqual(fresh());
+    expect({ ...clean(null), seed: 0 }).toEqual({ ...fresh(), seed: 0 });
     const s = clean({ taken: [1, "x", NaN, 3], got: [5, -2, "q"], lit: [true], found: ["1:2", "bad", "1:2"], cam: 42, at: { x: 1, y: 99999, z: 3, yaw: 0 } });
     expect(s.taken).toEqual([1, 3]);
     expect(s.got).toHaveLength(PLACE_COUNT);

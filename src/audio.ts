@@ -1,18 +1,14 @@
-import { PLACES, PLACE_COUNT } from "./places";
-
-const semi = (root: number, s: number): number => root * Math.pow(2, s / 12);
+import { Score } from "./music";
 
 /** Procedural sound: every place hums its own chord in its own shape, wind rises with speed, and sparks chime up a scale. */
 export class Sound {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
-  private pads: { gains: GainNode[]; oscs: OscillatorNode[] }[] = [];
+  score!: Score;
   private wind!: GainNode;
   private windF!: BiquadFilterNode;
   private tick!: GainNode;
-  private noteT = 2;
   enabled = true;
-  private scaleIdx = 0;
 
   start(): void {
     if (this.ctx) {
@@ -25,30 +21,7 @@ export class Sound {
     this.master.gain.value = this.enabled ? 0.8 : 0;
     const comp = ctx.createDynamicsCompressor();
     this.master.connect(comp).connect(ctx.destination);
-    for (let i = 0; i < PLACE_COUNT; i++) {
-      const p = PLACES[i];
-      const gains: GainNode[] = [];
-      const oscs: OscillatorNode[] = [];
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = p.music.wave === "sawtooth" || p.music.wave === "square" ? 700 : 2400;
-      lp.connect(this.master);
-      const picks = [0, 2, 4, 1];
-      for (let k = 0; k < 4; k++) {
-        const o = ctx.createOscillator();
-        o.type = p.music.wave;
-        const s = p.music.scale[picks[k] % p.music.scale.length] + (k === 3 ? 12 : 0) + (k === 0 ? -12 : 0);
-        o.frequency.value = semi(p.music.root, s);
-        o.detune.value = (k - 1.5) * 6;
-        const g = ctx.createGain();
-        g.gain.value = 0;
-        o.connect(g).connect(lp);
-        o.start();
-        gains.push(g);
-        oscs.push(o);
-      }
-      this.pads.push({ gains, oscs });
-    }
+    this.score = new Score(ctx, this.master);
     const buf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -73,27 +46,18 @@ export class Sound {
     if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.1);
   }
 
-  /** Called every frame: place weights set how loud each place's pad is. */
-  update(dt: number, w: readonly number[], speed01: number, boost: number, lit: number): void {
+  /** Called every frame: the score follows the world you are in and how hot things are. */
+  update(_dt: number, w: readonly number[], speed01: number, boost: number, tension: number): void {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime;
-    for (let i = 0; i < PLACE_COUNT; i++) {
-      const base = w[i] * (0.05 + 0.012 * lit);
-      this.pads[i].gains.forEach((g, k) => g.gain.setTargetAtTime(base * (k === 0 ? 1.4 : 0.8), t, 0.5));
-    }
-    this.wind.gain.setTargetAtTime(0.02 + speed01 * 0.16 + boost * 0.12, t, 0.15);
+    this.score.setMix(w, tension, speed01);
+    this.wind.gain.setTargetAtTime(0.02 + speed01 * 0.14 + boost * 0.12, t, 0.15);
     this.windF.frequency.setTargetAtTime(300 + speed01 * 1700 + boost * 1200, t, 0.2);
-    // A sparse melody from the place you are in.
-    this.noteT -= dt;
-    if (this.noteT <= 0) {
-      let b = 0;
-      for (let i = 1; i < PLACE_COUNT; i++) if (w[i] > w[b]) b = i;
-      const p = PLACES[b];
-      const s = p.music.scale[Math.floor(Math.random() * p.music.scale.length)] + (Math.random() < 0.4 ? 12 : 24);
-      this.pluck(semi(p.music.root, s), 0.05 + 0.04 * w[b], p.music.wave === "square" ? "square" : "sine", 1.6 + Math.random());
-      this.noteT = (p.fps > 0 ? 1.4 : 2.6) + Math.random() * 3;
-    }
+  }
+
+  get pulse(): number {
+    return this.score ? this.score.pulse : 0;
   }
 
   private pluck(f: number, vol: number, type: OscillatorType, dur: number): void {
@@ -112,33 +76,46 @@ export class Sound {
     o.stop(t + dur + 0.1);
   }
 
-  /** A spark: each one in a chain rings a step higher on that place's scale. */
-  spark(place: number, chain: number): void {
-    const p = PLACES[place];
-    const n = Math.min(chain - 1, 9);
-    const s = p.music.scale[n % p.music.scale.length] + 12 * (1 + Math.floor(n / p.music.scale.length));
-    this.pluck(semi(p.music.root, s + 12), 0.12, "triangle", 0.9);
-    this.pluck(semi(p.music.root, s + 24), 0.04, "sine", 1.2);
+  /** A spark: each one in a chain rings a step higher in the key of the world. */
+  spark(_place: number, chain: number): void {
+    const n = Math.min(chain - 1, 12);
+    this.pluck(this.score.note(n, 2), 0.1, "triangle", 0.9);
+    this.pluck(this.score.note(n, 3), 0.035, "sine", 1.3);
   }
 
-  gate(k: number, place: number): void {
-    const p = PLACES[place];
-    this.pluck(semi(p.music.root, p.music.scale[k % p.music.scale.length] + 24), 0.16, "triangle", 1.2);
+  gate(k: number, _place: number): void {
+    this.pluck(this.score.note(k * 2, 2), 0.14, "triangle", 1.2);
   }
 
-  /** A chord rising through the place's scale: a lantern relit. */
-  chord(place: number): void {
-    const p = PLACES[place];
-    p.music.scale.forEach((s, k) => window.setTimeout(() => this.pluck(semi(p.music.root, s + 24), 0.1, "sine", 3), k * 140));
+  /** A chord rising through the key: a lantern relit. */
+  chord(_place: number): void {
+    for (let k = 0; k < 6; k++) window.setTimeout(() => this.pluck(this.score.note(k, 2), 0.09, "sine", 3), k * 140);
+  }
+
+  melody(k: number): void {
+    this.pluck(this.score.note(k, 3), 0.13, "triangle", 1.1);
+    this.pluck(this.score.note(k, 4), 0.04, "sine", 1.6);
   }
 
   discover(): void {
-    this.pluck(523, 0.08, "sine", 1.6);
-    window.setTimeout(() => this.pluck(784, 0.07, "sine", 2), 160);
+    this.pluck(this.score.note(2, 3), 0.07, "sine", 1.6);
+    window.setTimeout(() => this.pluck(this.score.note(4, 3), 0.06, "sine", 2), 160);
   }
 
   ping(): void {
-    this.scaleIdx++;
-    this.pluck(660, 0.05, "sine", 0.6);
+    this.pluck(this.score.note(0, 3), 0.05, "sine", 0.7);
+  }
+
+  /** A short hit for events: low for danger, bright for a win. */
+  hit(kind: "warn" | "win" | "lose" | "rift"): void {
+    if (!this.ctx) return;
+    if (kind === "warn") {
+      this.pluck(this.score.note(0, 0), 0.22, "sawtooth", 1.4);
+      window.setTimeout(() => this.pluck(this.score.note(1, 0), 0.2, "sawtooth", 1.4), 220);
+    } else if (kind === "win") {
+      for (let k = 0; k < 4; k++) window.setTimeout(() => this.pluck(this.score.note(k * 2, 3), 0.1, "triangle", 1.4), k * 90);
+    } else if (kind === "rift") {
+      for (let k = 0; k < 8; k++) window.setTimeout(() => this.pluck(this.score.note(8 - k, 3), 0.06, "sine", 0.9), k * 60);
+    } else this.pluck(this.score.note(2, 1), 0.16, "sine", 1.2);
   }
 }

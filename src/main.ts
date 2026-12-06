@@ -1,5 +1,9 @@
 import * as THREE from "three";
-import { CAMERAS, Craft, Rig, buildCraft, type CamMode, type Input } from "./craft";
+import { CAMERAS, Craft, Rig, type CamMode, type Input } from "./craft";
+import { buildForms } from "./forms";
+import { Events, type Ctx } from "./events";
+import { Missions, gigText } from "./missions";
+import { LENSES, applyLens, variantsFor, type Variant } from "./director";
 import { Env } from "./env";
 import { Post } from "./post";
 import { Terrain, makeWater } from "./terrain";
@@ -29,7 +33,7 @@ const ambient = new Ambient();
 scene.add(terrain.group, props.group, water.mesh, bursts.points, ambient.points, ambient.lines);
 const craft = new Craft();
 const rig = new Rig();
-const body = buildCraft(new THREE.Color(PLACES[0].accent));
+const body = buildForms(new THREE.Color(PLACES[0].accent));
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
 scene.add(body.group, body.scarf, shadow);
 const post = new Post(renderer);
@@ -39,6 +43,18 @@ const sound = new Sound();
 sound.enabled = save.sound;
 let game = new Game(save, bursts);
 scene.add(game.group);
+let variants: Variant[] = variantsFor(save.seed);
+let camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
+let cutT = 40;
+let lastEv: string | null = null;
+let curLens = variants[0].lens;
+let lensK = 1;
+let barsT = 0;
+let missions = new Missions(save, (g, text) => {
+  sound.hit("win");
+  ui.toast(`Gig done · ${text} · +${g.r} shine`, 3200);
+});
+const EV_CAM: Record<string, CamMode> = { hush: "dutch", rival: "low", wind: "dutch", rift: "dolly", melody: "chase" };
 
 let scale = 1;
 let W = 1;
@@ -162,10 +178,15 @@ canvas.addEventListener("pointercancel", release);
 canvas.addEventListener("lostpointercapture", release);
 
 function cycleCam(): void {
-  const m = rig.cycle();
-  save.cam = m;
-  ui.setCamLabel(m);
-  ui.toast(`Camera · ${m}`, 1400);
+  const order = ["auto", ...CAMERAS];
+  const i = camAuto ? 0 : 1 + CAMERAS.indexOf(rig.mode);
+  const n = order[(i + 1) % order.length];
+  camAuto = n === "auto";
+  if (!camAuto) rig.mode = n as CamMode;
+  else cutT = 8;
+  save.cam = n;
+  ui.setCamLabel(n);
+  ui.toast(camAuto ? "Camera · director" : `Camera · ${n}`, 1400);
 }
 
 function toggleJournal(open: boolean): void {
@@ -199,8 +220,9 @@ const hooks: Hooks = {
   enter(i) {
     ui.placeTitle(i);
     ui.setPlaceName(i);
-    (body.wingMat.color as THREE.Color).set(PLACES[i].accent);
-    body.wingMat.emissive.set(PLACES[i].accent);
+    (body.wingMat.color as THREE.Color).set(variants[i].livery);
+    body.wingMat.emissive.set(variants[i].livery);
+    body.trimMat.emissive.set(PLACES[i].accent);
     (body.scarf.material as THREE.MeshBasicMaterial).color.set(PLACES[i].accent);
     sound.ping();
     save.at = { x: craft.pos.x, y: craft.pos.y, z: craft.pos.z, yaw: craft.yaw };
@@ -208,6 +230,8 @@ const hooks: Hooks = {
   },
   spark(chain, place) {
     sound.spark(place, chain);
+    missions.notify("chain", chain);
+    missions.notify("sparks");
     if (chain >= 5 && chain % 5 === 0) ui.toast(`${chain} in a row. ${CHEERS[chain % CHEERS.length]}`, 1500);
     if (hintStage === 3) {
       ui.hint(HINTS.spark);
@@ -218,6 +242,8 @@ const hooks: Hooks = {
   discover(i, k, at) {
     ui.discover(i, k);
     sound.discover();
+    missions.notify("find");
+    barsT = 3;
     focusOn(at, 2.4);
     store(save);
   },
@@ -261,6 +287,64 @@ const hooks: Hooks = {
   },
 };
 
+const events = new Events(bursts, {
+  start(id, title, line) {
+    ui.setBanner(id, title, "");
+    ui.toast(line, 4200);
+    sound.hit(id === "rift" ? "rift" : id === "hush" ? "warn" : "win");
+    barsT = 3.2;
+    flashV = Math.max(flashV, 0.18);
+  },
+  end(id, win, line, shine) {
+    ui.setBanner(null);
+    if (line) ui.toast(line, 3600);
+    if (win) {
+      save.shine += shine;
+      save.stats[id] = (save.stats[id] ?? 0) + 1;
+      const map: Record<string, string> = { hush: "hush", rival: "rival", rift: "rift", signal: "signal", melody: "melody", drop: "drop" };
+      if (map[id]) missions.notify(map[id]);
+      if (id !== "rift") {
+        sound.hit("win");
+        craft.gust = Math.min(1, craft.gust + 0.5);
+      }
+      flashV = Math.max(flashV, 0.15);
+    } else sound.hit("lose");
+    store(save);
+  },
+  hit() {
+    rig.shake = Math.max(rig.shake, 0.7);
+    sound.hit("lose");
+    flashV = Math.max(flashV, 0.12);
+  },
+  note(k) {
+    sound.melody(k);
+  },
+  rift(to) {
+    const p = PLACES[to];
+    const a = Math.random() * Math.PI * 2;
+    const r = 500 + Math.random() * 400;
+    const x = p.x + Math.cos(a) * r;
+    const z = p.z + Math.sin(a) * r;
+    craft.reset(x, Math.max(groundHeight(x, z), 0) + 150, z, a + Math.PI);
+    terrain.prime(x, z);
+    props.update(x, z, 900, true);
+    rig.snap();
+    scarfReady = false;
+    flashV = 1;
+    rig.shake = 0.8;
+    sound.hit("rift");
+    ui.setBanner(null);
+    ui.toast(`Rift · ${names(to)}`, 3000);
+    missions.notify("rift");
+    save.stats.rift = (save.stats.rift ?? 0) + 1;
+    camAuto && (cutT = 6);
+  },
+  say(line) {
+    ui.toast(line, 3000);
+  },
+});
+scene.add(events.group);
+
 function choose(n: number): void {
   const i = talkPlace;
   if (i < 0) return;
@@ -286,10 +370,12 @@ function begin(cont: boolean): void {
   if (st) craft.reset(st.x, st.y, st.z, st.yaw);
   else craft.reset(PLACES[0].x, 120, PLACES[0].z, 0);
   props.update(craft.pos.x, craft.pos.z, 900, true);
-  rig.mode = (CAMERAS.includes(save.cam as CamMode) ? save.cam : "chase") as CamMode;
-  if (rig.mode === "drift") rig.mode = "chase";
+  camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
+  rig.mode = (camAuto ? "chase" : save.cam) as CamMode;
+  cutT = 40;
+  barsT = 3;
   rig.snap();
-  ui.setCamLabel(rig.mode);
+  ui.setCamLabel(camAuto ? "auto" : rig.mode);
   ui.setLit(save.lit);
   ui.hideTitle();
   playing = true;
@@ -305,6 +391,13 @@ function begin(cont: boolean): void {
 
 function rebuildGame(): Game {
   scene.remove(game.group);
+  variants = variantsFor(save.seed);
+  curLens = variants[0].lens;
+  lensK = 1;
+  missions = new Missions(save, (g, text) => {
+    sound.hit("win");
+    ui.toast(`Gig done · ${text} · +${g.r} shine`, 3200);
+  });
   const g = new Game(save, bursts);
   scene.add(g.group);
   ui.setLit(save.lit);
@@ -330,6 +423,17 @@ let poseR = 0;
 let frameAvg = 16;
 let adaptT = 0;
 let uiT = 0;
+let flyAcc = 0;
+let lowAcc = 0;
+
+function nearLit(): boolean {
+  for (let i = 0; i < STILL; i++) {
+    if (!save.lit[i]) continue;
+    const b = beaconPos(i);
+    if ((b.x - craft.pos.x) ** 2 + (b.z - craft.pos.z) ** 2 < 480 * 480) return true;
+  }
+  return false;
+}
 let saveT = 0;
 
 function updateScarf(dt: number, fps: number): void {
@@ -405,12 +509,51 @@ function frame(now: number): void {
   }
   if (!paused) {
     craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
-    if (playing) game.update(dt, craft, time, hooks, fps);
+    if (playing) {
+      game.update(dt, craft, time, hooks, fps);
+      const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30, lit: save.lit, pulse: sound.pulse };
+      events.update(dt, craft, time, ctx);
+      flyAcc += (craft.speed * dt) / 1000;
+      if (craft.pos.y - Math.max(craft.contact.ground, 0) < 26) lowAcc += dt;
+      if (flyAcc > 0.25) (missions.notify("fly", flyAcc), (flyAcc = 0));
+      if (lowAcc > 1) (missions.notify("low", lowAcc), (lowAcc = 0));
+    }
   }
   terrain.update(craft.pos.x, craft.pos.z);
   clock.time.value = time;
   props.update(craft.pos.x, craft.pos.z, Math.min(1000, env.fog.far * 0.8));
   env.update(w, time, craft.pos);
+  // The director: a lens per world that fades as you cross over, and cuts between cameras.
+  const want = variants[pi].lens;
+  if (want !== curLens) {
+    lensK -= dt * 1.4;
+    if (lensK <= 0) {
+      curLens = want;
+      lensK = 0;
+    }
+  } else lensK = Math.min(1, lensK + dt * 1.1);
+  applyLens(env.style, LENSES[curLens], playing ? lensK : 0.4, sound.pulse);
+  const es = env.style;
+  es.glitch += events.fx.glitch;
+  es.vignette += events.fx.red * 0.35;
+  es.tint[1] *= 1 - events.fx.red * 0.35;
+  es.tint[2] *= 1 - events.fx.red * 0.4;
+  rig.shake = Math.max(rig.shake, events.fx.shake);
+  if (playing && camAuto && !paused) {
+    cutT -= dt;
+    const ev = events.active;
+    if (ev !== lastEv) {
+      lastEv = ev;
+      cutT = 16;
+      rig.mode = ev && EV_CAM[ev] ? EV_CAM[ev] : "chase";
+    } else if (cutT <= 0 && !game.talking) {
+      const cuts = variants[pi].cuts;
+      rig.mode = Math.random() < 0.4 ? "chase" : cuts[Math.floor(Math.random() * cuts.length)];
+      cutT = 14 + Math.random() * 20;
+    }
+  }
+  barsT = Math.max(0, barsT - dt);
+  ui.setBars(playing && (barsT > 0 || game.talking || ending));
   if (focusUntil > 0 && time > focusUntil && !game.talking) {
     rig.focus = null;
     focusUntil = 0;
@@ -428,6 +571,8 @@ function frame(now: number): void {
   body.pose.rotation.set(-poseP, 0, poseR);
   const wob = Math.sin((fps > 0 ? Math.floor(time * fps) / fps : time) * 9) * 0.04 * (0.3 + craft.boosting);
   body.pose.rotation.z += wob;
+  if (w[pi] > 0.5) body.set(pi);
+  body.animate(dt, time, fps > 0 ? Math.floor(time * fps) / fps : time, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, craft.roll);
   updateScarf(dt, fps);
   const gnd = craft.contact.ground;
   const alt = Math.max(0, craft.pos.y - Math.max(gnd, 0));
@@ -447,12 +592,18 @@ function frame(now: number): void {
   ambient.update(time, rig.cam.position, w);
   bursts.update(dt);
   ui.tick(dt);
-  sound.update(dt, w, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, game.litCount());
+  sound.update(dt, w, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, events.tension);
   uiT += dt;
   if (playing && uiT > 0.1) {
     uiT = 0;
     ui.setGust(craft.gust);
     refreshHud(pi);
+    const st = events.status();
+    if (st) ui.setBanner(events.active, st.title, st.info);
+    ui.setGigs(
+      missions.list.map((g) => ({ label: gigText(g), value: missions.progress(g) })),
+      save.shine,
+    );
   }
   saveT += dt;
   if (playing && saveT > 12) {
@@ -545,6 +696,8 @@ function refreshHud(pi: number): void {
     const b = beaconPos(STILL);
     markers.push({ label: "Still Point", bearing: bear(b.x, b.z) });
   }
+  const et = events.target();
+  if (et) markers.push({ label: "Event", bearing: bear(et.x, et.z) });
   ui.setQuests(rows);
   ui.setMarkers(markers);
 }
@@ -571,6 +724,7 @@ if (import.meta.env.DEV) {
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
     at: (x: number, y: number, z: number, yaw = 0) => { scarfReady = false; craft.reset(x, y, z, yaw); rig.snap(); props.update(x, z, 900, true); },
     begin: () => begin(true),
-    hooks, groundHeight,
+    hooks, groundHeight, events, missions: () => missions, body, variants: () => variants,
+    ev: (id: string) => events.force(id, craft, { place: dominant(w), safe: false, busy: false, lit: save.lit, pulse: 0 }),
   };
 }

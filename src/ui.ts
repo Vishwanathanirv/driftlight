@@ -4,6 +4,7 @@ import { LORE, type Reply } from "./story";
 import type { Save } from "./save";
 import { CAMERAS } from "./craft";
 import { NEED } from "./game";
+import { gigText } from "./missions";
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector(sel) as T;
 
@@ -46,6 +47,9 @@ export class UI {
   private cur: { done?: () => void } | null = null;
   private capLeft = 0;
   private markers = new Map<string, HTMLElement>();
+  private banner: HTMLElement;
+  private gigsEl: HTMLElement;
+  private bars: HTMLElement;
   private nChoices = 0;
   busy = false;
 
@@ -53,12 +57,14 @@ export class UI {
     this.root = $("#ui");
     this.root.innerHTML = `
       <div class="hud hide" id="hud">
-        <div class="place"><b id="pname"></b><div class="pips" id="pips"></div><div class="quests" id="quests"></div></div>
+        <div class="place"><b id="pname"></b><div class="pips" id="pips"></div><div class="quests" id="quests"></div><div class="gigs" id="gigs"></div></div>
         <div class="compass" id="compass"></div>
+        <div class="banner" id="banner"><b></b><span></span></div>
         <div class="tools"><button class="btn" id="b-cam">Camera</button><button class="btn" id="b-j">Journal</button><button class="btn" id="b-snd">Sound</button></div>
         <div class="gust" id="gust"><i></i></div>
         <div class="touch"><button class="btn" id="b-boost">Gust</button></div>
       </div>
+      <div class="bars" id="bars"><i></i><i></i></div>
       <p class="caption" id="cap" aria-live="polite"></p>
       <div class="choices" id="choices"></div>
       <p class="hint" id="hint"></p>
@@ -67,7 +73,7 @@ export class UI {
       <div class="card" id="card"><small></small><h3></h3><p></p></div>
       <div class="journal" id="journal"></div>
       <div class="fade" id="fade"></div>
-      <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Seven worlds. Six lanterns. No game over.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
+      <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Seven worlds. Something follows.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
     this.cap = $("#cap");
     this.choices = $("#choices");
     this.toastEl = $("#toast");
@@ -83,6 +89,9 @@ export class UI {
     this.title = $("#title");
     this.hud = $("#hud");
     this.fadeEl = $("#fade");
+    this.banner = $("#banner");
+    this.gigsEl = $("#gigs");
+    this.bars = $("#bars");
     const started = save.intro || save.taken.length > 0;
     const tb = $("#tbtns");
     const mk = (label: string, cont: boolean): void => {
@@ -131,6 +140,35 @@ export class UI {
   setGust(v: number): void {
     ($("i", this.gust) as HTMLElement).style.width = `${Math.round(v * 100)}%`;
     this.gust.classList.toggle("low", v < 0.12);
+  }
+
+  /** The event banner: one slot, animated per kind of event. */
+  setBanner(id: string | null, title = "", info = ""): void {
+    const b = this.banner;
+    if (!id) {
+      b.classList.remove("on");
+      return;
+    }
+    const cls = `banner e-${id}`;
+    if (!b.classList.contains("on") || b.dataset.id !== id) {
+      b.className = cls;
+      b.dataset.id = id;
+      $("b", b).textContent = title;
+      void b.offsetWidth;
+      b.classList.add("on");
+    }
+    const s = $("span", b);
+    if (s.textContent !== info) s.textContent = info;
+  }
+
+  /** Letterbox bars: wide for talk and set pieces, open for flight. */
+  setBars(on: boolean): void {
+    this.bars.classList.toggle("on", on);
+  }
+
+  setGigs(rows: { label: string; value: string }[], shine: number): void {
+    const html = `<h4>Gigs<em>${shine} shine</em></h4>` + rows.map((r) => `<div><span>${r.value}</span>${r.label}</div>`).join("");
+    if (this.gigsEl.innerHTML !== html) this.gigsEl.innerHTML = html;
   }
 
   setQuests(rows: { label: string; value: string; done: boolean }[]): void {
@@ -305,7 +343,7 @@ export class UI {
       const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until six lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
       return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div><ul>${items.join("")}</ul></div>`;
     });
-    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><h2>Journal</h2><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air</div><div class="jgrid">${cols.join("")}</div>`;
+    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><h2>Journal</h2><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jgrid">${cols.join("")}</div>`;
     $("#jc").addEventListener("click", () => this.h.journal(false));
     this.journalEl.classList.add("on");
   }

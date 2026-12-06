@@ -22,12 +22,31 @@ export interface Save {
   time: number;
   /** Whispers heard, so they do not repeat too soon. */
   best: { chain: number };
+  /** Seeds this journey's looks: lenses, cameras, liveries. */
+  seed: number;
+  /** Shine earned from gigs and interruptions. */
+  shine: number;
+  gigs: Gig[];
+  /** Gigs finished. */
+  done: number;
+  /** Interruptions survived, by kind. */
+  stats: Record<string, number>;
+}
+
+export interface Gig {
+  kind: string;
+  /** Target. */
+  t: number;
+  /** Progress. */
+  n: number;
+  /** Shine on completion. */
+  r: number;
 }
 
 const KEY = "driftlight.v1";
 const bools = (n: number): boolean[] => new Array(n).fill(false);
 
-export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "chase", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 } });
+export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "auto", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, stats: {} });
 
 const arr = <T>(v: unknown, n: number, ok: (x: unknown) => x is T, def: T): T[] => {
   const a = Array.isArray(v) ? v : [];
@@ -56,6 +75,11 @@ export function clean(raw: unknown): Save {
     at,
     time: isN(r.time) ? r.time : 0,
     best: { chain: r.best && isN(r.best.chain) ? r.best.chain : 0 },
+    seed: isN(r.seed) ? Math.floor(r.seed) : f.seed,
+    shine: isN(r.shine) ? Math.floor(r.shine) : 0,
+    gigs: Array.isArray(r.gigs) ? r.gigs.filter((g): g is Gig => !!g && typeof g.kind === "string" && isN(g.t) && isN(g.n) && isN(g.r)).slice(0, 4).map((g) => ({ kind: g.kind.slice(0, 12), t: g.t, n: g.n, r: g.r })) : [],
+    done: isN(r.done) ? Math.floor(r.done) : 0,
+    stats: r.stats && typeof r.stats === "object" ? Object.fromEntries(Object.entries(r.stats).filter(([k, v]) => k.length < 14 && isN(v)).slice(0, 20)) : {},
   };
 }
 
