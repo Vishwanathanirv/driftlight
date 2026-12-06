@@ -117,3 +117,19 @@ describe("more jobs", () => {
     expect(mines).toBe(2);
   });
 });
+
+describe("new jobs", () => {
+  it("cipher, defend and duel start, tick and cancel cleanly", () => {
+    for (const id of ["sequence", "defend", "duel"]) {
+      const { jobs } = mk();
+      const craft = new Craft();
+      craft.reset(0, 300, -3000, 0.4);
+      jobs.start(id, craft);
+      expect(jobs.active).toBe(id);
+      for (let i = 0; i < 400; i++) jobs.update(0.05, craft, i * 0.05);
+      jobs.fire(craft);
+      jobs.cancel();
+      expect(jobs.active).toBeNull();
+    }
+  });
+});

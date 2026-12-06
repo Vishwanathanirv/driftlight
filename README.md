@@ -44,6 +44,14 @@ Heat comes from smashing things and from failed jobs. Each star sends two Warden
 
 Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quick and Deep Rewind, Gust Tank, Cool Head, Courier's Cut. You start with a first-level Aegis. Jobs pay bronze, silver or gold by how much time you leave. Fourteen marks reward things worth doing. Skimming past solid things pays a little and refills the gust. Lanterns and portals set your respawn point.
 
+## More jobs
+
+- Cipher (puzzle): watch the rings light up, fly them in the same order. Wrong order costs time.
+- Hold the Light (tower defence): F plants up to four turrets around a lantern core. Survive three waves.
+- Duel (fighting): dodge the telegraphed dash, strike when it falters. Three hits.
+
+The ending is longer. Online play, on-foot and space modes are not built.
+
 ## Combo
 
 Sparks, near misses, rings and kills build a combo. Every four steps raises the multiplier, up to x5. It lifts job pay and near-miss shine. Getting hit or rewinding breaks it.

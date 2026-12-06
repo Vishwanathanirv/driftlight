@@ -99,6 +99,9 @@ export class Jobs {
       gunship: () => this.hunt(c),
       stealth: () => this.heist(c),
       escape: () => this.run(c),
+      sequence: () => this.cipher(c),
+      defend: () => this.defend(c),
+      duel: () => this.duel(c),
     };
     this.cur = (make[id] ?? make.hoops)();
     this.hooks.start(this.cur.id, this.cur.title, this.cur.line);
@@ -665,4 +668,344 @@ export class Jobs {
       },
     };
   }
+
+  private drop(o: THREE.Object3D): void {
+    this.group.remove(o);
+    this.own.obj = this.own.obj.filter((x) => x !== o);
+  }
+
+  // ---------------------------------------------------------------- cipher: a puzzle genre
+  private cipher(c: Craft): Job {
+    const self = this;
+    const cols = [0xff5fa2, 0x7df9ff, 0xffd166, 0x9dff8a];
+    const yaw = c.yaw;
+    const ax = c.pos.x + Math.sin(yaw) * 330;
+    const az = c.pos.z + Math.cos(yaw) * 330;
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+    const low = c.pos.y - gnd(c.pos.x, c.pos.z) < 20;
+    const ringGeo = this.geo(new THREE.TorusGeometry(20, 1.6, 8, 40));
+    const colGeo = this.geo(new THREE.CylinderGeometry(2.2, 2.2, 260, 6, 1, true));
+    const mats = cols.map((col) => this.glow(col, 0.28));
+    const nodes = cols.map((_, i) => {
+      const off = (i - 1.5) * 130;
+      const x = ax + rx * off;
+      const z = az + rz * off;
+      const p = new THREE.Vector3(x, gnd(x, z) + (low ? 9 : 45), z);
+      const g = this.track(new THREE.Group());
+      g.position.copy(p);
+      g.rotation.y = yaw;
+      g.add(new THREE.Mesh(ringGeo, mats[i]));
+      const col = new THREE.Mesh(colGeo, mats[i]);
+      col.position.y = 120;
+      g.add(col);
+      return { p, g, cool: 0, flash: 0 };
+    });
+    const centre = new THREE.Vector3(ax, nodes[0].p.y, az);
+    const make = (len: number): number[] => {
+      const s: number[] = [];
+      while (s.length < len) {
+        const n = Math.floor(Math.random() * 4);
+        if (s[s.length - 1] !== n) s.push(n);
+      }
+      return s;
+    };
+    let round = 0;
+    let seq = make(3);
+    let phase: "show" | "play" = "show";
+    let showT = 0;
+    let k = 0;
+    let left = 95;
+    return {
+      id: "sequence",
+      title: "Cipher",
+      line: "Watch the light. Fly the rings in the same order.",
+      winLine: "Solved.",
+      loseLine: "The pattern slipped.",
+      shine: 20,
+      grade: () => Math.max(0, left) / 95,
+      urgency: () => Math.max(0, Math.min(1, 1 - left / 16)),
+      target: () => centre,
+      info: () => `round ${round + 1}/3 · ${phase === "show" ? "watch" : `${k}/${seq.length}`} · ${Math.ceil(left)} s`,
+      update(dt, cr) {
+        left -= dt;
+        let lit = -1;
+        if (phase === "show") {
+          showT += dt;
+          const s = Math.floor((showT - 0.9) / 0.8);
+          if (s >= seq.length) {
+            phase = "play";
+            k = 0;
+          } else if (s >= 0 && (showT - 0.9) % 0.8 < 0.6) lit = seq[s];
+        }
+        nodes.forEach((n, i) => {
+          n.cool -= dt;
+          n.flash -= dt;
+          mats[i].opacity = lit === i || n.flash > 0 ? 1 : 0.28;
+          n.g.scale.setScalar(lit === i || n.flash > 0 ? 1.12 : 1);
+          if (phase !== "play" || n.cool > 0 || cr.pos.distanceTo(n.p) > 22) return;
+          n.cool = 1.4;
+          n.flash = 0.4;
+          if (i === seq[k]) {
+            k++;
+            self.bursts.burst(n.p.x, n.p.y, n.p.z, 18, 22, new THREE.Color(cols[i]));
+            self.hooks.beat(1);
+            if (k >= seq.length) {
+              round++;
+              if (round >= 3) return;
+              seq = make(3 + round);
+              phase = "show";
+              showT = 0;
+              self.hooks.say("Next");
+            }
+          } else {
+            left -= 6;
+            k = 0;
+            phase = "show";
+            showT = 0;
+            self.hooks.shake(0.15);
+            self.hooks.say("Wrong order. Watch again");
+          }
+        });
+        if (round >= 3) return 1;
+        return left <= 0 ? 2 : 0;
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- hold the light: a tower defence genre
+  private defend(c: Craft): Job {
+    const self = this;
+    const x = c.pos.x + Math.sin(c.yaw) * 260;
+    const z = c.pos.z + Math.cos(c.yaw) * 260;
+    const core = new THREE.Vector3(x, gnd(x, z) + 16, z);
+    const cg = this.track(new THREE.Group());
+    cg.position.copy(core);
+    const cm = this.glow(0xffd166, 1);
+    cg.add(new THREE.Mesh(this.geo(new THREE.OctahedronGeometry(9, 0)), cm));
+    cg.add(new THREE.Mesh(this.geo(new THREE.TorusGeometry(15, 0.8, 6, 32)), cm));
+    const beam = new THREE.Mesh(this.geo(new THREE.CylinderGeometry(1.4, 1.4, 360, 6, 1, true)), this.glow(0xffd166, 0.3));
+    beam.position.y = 170;
+    cg.add(beam);
+    const tBase = this.geo(new THREE.CylinderGeometry(3, 4.2, 4, 8));
+    const tTop = this.geo(new THREE.ConeGeometry(2.6, 7, 6));
+    const tm = this.mat(new THREE.MeshStandardMaterial({ color: 0x12202a, emissive: new THREE.Color(0x7df9ff), emissiveIntensity: 0.9, flatShading: true }));
+    const dGeo = this.geo(new THREE.OctahedronGeometry(5, 0));
+    const dm = this.mat(new THREE.MeshStandardMaterial({ color: 0x180a0c, emissive: new THREE.Color(0xff3b5c), emissiveIntensity: 1.2, flatShading: true }));
+    const turrets: { g: THREE.Group; p: THREE.Vector3; cd: number }[] = [];
+    const drones: { m: THREE.Mesh; hp: number }[] = [];
+    const sizes = [5, 7, 9];
+    let wave = 0;
+    let queue = sizes[0];
+    let prep = 13;
+    let spawnT = 0;
+    let hp = 6;
+    let placeCd = 0;
+    const tmp = new THREE.Vector3();
+    return {
+      id: "defend",
+      title: "Hold the Light",
+      line: "Three waves. F plants a turret. Stay out of their way.",
+      winLine: "The light held.",
+      loseLine: "The light went out.",
+      shine: 24,
+      grade: () => hp / 6,
+      urgency: () => (hp <= 2 ? 0.85 : 0),
+      target: () => core,
+      info: () => `wave ${Math.min(wave + 1, 3)}/3 · core ${hp}/6 · turrets ${turrets.length}/4${prep > 0 ? ` · ${Math.ceil(prep)} s` : ""}`,
+      fire(cr) {
+        if (placeCd > 0) return;
+        if (Math.hypot(cr.pos.x - core.x, cr.pos.z - core.z) > 420) {
+          self.hooks.say("Too far from the light");
+          return;
+        }
+        placeCd = 0.5;
+        if (turrets.length >= 4) {
+          const old = turrets.shift();
+          if (old) self.drop(old.g);
+        }
+        const g = self.track(new THREE.Group());
+        const base = new THREE.Mesh(tBase, tm);
+        const top = new THREE.Mesh(tTop, tm);
+        top.position.y = 5.5;
+        g.add(base, top);
+        const p = new THREE.Vector3(cr.pos.x, gnd(cr.pos.x, cr.pos.z) + 3, cr.pos.z);
+        g.position.copy(p);
+        turrets.push({ g, p, cd: 0.4 });
+        self.bursts.burst(p.x, p.y + 4, p.z, 16, 16, new THREE.Color(0x7df9ff));
+      },
+      update(dt, cr, time) {
+        placeCd -= dt;
+        cg.rotation.y = time * 0.8;
+        cm.opacity = 0.5 + 0.5 * (hp / 6);
+        if (prep > 0) prep -= dt;
+        else if (queue > 0) {
+          spawnT -= dt;
+          if (spawnT <= 0) {
+            spawnT = 0.8;
+            queue--;
+            const a = Math.random() * Math.PI * 2;
+            const m = self.track(new THREE.Mesh(dGeo, dm));
+            m.position.set(core.x + Math.sin(a) * 560, core.y + 14, core.z + Math.cos(a) * 560);
+            drones.push({ m, hp: 2 });
+          }
+        } else if (drones.length === 0) {
+          wave++;
+          if (wave >= 3) return 1;
+          queue = sizes[wave];
+          prep = 7;
+          self.hooks.say(`Wave ${wave + 1}`);
+        }
+        const sp = 30 + wave * 7;
+        for (let i = drones.length - 1; i >= 0; i--) {
+          const d = drones[i];
+          tmp.copy(core).sub(d.m.position);
+          const dist = tmp.length();
+          d.m.position.addScaledVector(tmp.normalize(), sp * dt);
+          d.m.rotation.y += dt * 4;
+          let gone = false;
+          if (dist < 12) {
+            hp--;
+            gone = true;
+            self.hooks.shake(0.35);
+            self.hooks.say("The light is hit");
+            self.bursts.burst(d.m.position.x, d.m.position.y, d.m.position.z, 28, 30, new THREE.Color(0xff3b5c));
+          } else if (d.m.position.distanceTo(cr.pos) < 8) {
+            self.hooks.hit("drone", d.m.position.x, d.m.position.z);
+            gone = true;
+          }
+          if (d.hp <= 0) gone = true;
+          if (gone) {
+            self.drop(d.m);
+            drones.splice(i, 1);
+          }
+        }
+        for (const t of turrets) {
+          t.cd -= dt;
+          if (t.cd > 0) continue;
+          let best = -1;
+          let bd = 280;
+          drones.forEach((d, i) => {
+            const dd = d.m.position.distanceTo(t.p);
+            if (dd < bd) {
+              bd = dd;
+              best = i;
+            }
+          });
+          if (best < 0) continue;
+          const d = drones[best];
+          t.cd = 0.65;
+          d.hp--;
+          self.bursts.burst(t.p.x, t.p.y + 8, t.p.z, 4, 12, new THREE.Color(0x7df9ff));
+          self.bursts.burst(d.m.position.x, d.m.position.y, d.m.position.z, d.hp <= 0 ? 30 : 8, 26, new THREE.Color(0x7df9ff));
+          if (d.hp <= 0) {
+            self.drop(d.m);
+            drones.splice(best, 1);
+            self.hooks.beat(1);
+          }
+        }
+        return hp <= 0 ? 2 : 0;
+      },
+    };
+  }
+
+  // ---------------------------------------------------------------- duel: a fighting genre
+  private duel(c: Craft): Job {
+    const self = this;
+    const g = this.track(new THREE.Group());
+    const body = this.glow(0xff3b5c, 1);
+    const core = new THREE.Mesh(this.geo(new THREE.OctahedronGeometry(11, 0)), body);
+    const halo = new THREE.Mesh(this.geo(new THREE.TorusGeometry(19, 1.1, 6, 32)), body);
+    g.add(core, halo);
+    const lanceMat = this.glow(0xff3b5c, 0.5);
+    const lance = new THREE.Mesh(this.geo(new THREE.BoxGeometry(2.6, 2.6, 150)), lanceMat);
+    lance.visible = false;
+    this.group.add(lance);
+    this.own.obj.push(lance);
+    const p = new THREE.Vector3(c.pos.x + Math.sin(c.yaw) * 240, c.pos.y, c.pos.z + Math.cos(c.yaw) * 240);
+    const dir = new THREE.Vector3();
+    let hp = 3;
+    let st: "idle" | "tell" | "dash" | "stun" = "idle";
+    let t = 1.8;
+    let ang = 0;
+    let left = 85;
+    const tell = (): number => [0.95, 0.78, 0.62][3 - hp] ?? 0.62;
+    return {
+      id: "duel",
+      title: "Duel",
+      line: "Dodge the dash. When it falters, strike it.",
+      winLine: "It yields.",
+      loseLine: "It outlasted you.",
+      shine: 22,
+      grade: () => Math.max(0, left) / 85,
+      urgency: () => Math.max(0, Math.min(1, 1 - left / 14)),
+      target: () => p,
+      info: () => `${"●".repeat(hp)}${"○".repeat(3 - hp)} · ${st === "stun" ? "strike" : st === "tell" ? "dodge" : "circle"} · ${Math.ceil(left)} s`,
+      update(dt, cr, time) {
+        left -= dt;
+        t -= dt;
+        g.position.copy(p);
+        core.rotation.y = time * 2.4;
+        halo.rotation.x = time * 1.7;
+        const dist = p.distanceTo(cr.pos);
+        if (st === "idle") {
+          ang += dt * 0.9;
+          const tx = cr.pos.x + Math.sin(ang) * 170 + cr.fwd.x * 60;
+          const tz = cr.pos.z + Math.cos(ang) * 170 + cr.fwd.z * 60;
+          const k = 1 - Math.exp(-dt * 1.6);
+          p.x += (tx - p.x) * k;
+          p.z += (tz - p.z) * k;
+          p.y += (cr.pos.y + 4 - p.y) * k;
+          body.color.setHex(0xff3b5c);
+          if (t <= 0) {
+            st = "tell";
+            t = tell();
+            dir.copy(cr.pos).sub(p).normalize();
+          }
+        } else if (st === "tell") {
+          const f = 1 - t / tell();
+          g.scale.setScalar(1 + f * 0.35);
+          body.color.setHex(f * 20 % 2 < 1 ? 0xff3b5c : 0xffffff);
+          lance.visible = true;
+          lance.position.copy(p).addScaledVector(dir, 75);
+          lance.lookAt(p.clone().addScaledVector(dir, 200));
+          lanceMat.opacity = 0.2 + f * 0.6;
+          if (t <= 0) {
+            st = "dash";
+            t = 0.75;
+            g.scale.setScalar(1);
+            lance.visible = false;
+          }
+        } else if (st === "dash") {
+          p.addScaledVector(dir, 185 * dt);
+          if (dist < 13) {
+            self.hooks.hit("champion", p.x, p.z);
+            self.bursts.burst(p.x, p.y, p.z, 30, 30, new THREE.Color(0xff3b5c));
+          }
+          if (t <= 0) {
+            st = "stun";
+            t = 1.9;
+            body.color.setHex(0x7df9ff);
+          }
+        } else {
+          p.y += Math.sin(time * 20) * 0.25;
+          if (dist < 24) {
+            hp--;
+            self.bursts.burst(p.x, p.y, p.z, 44, 40, new THREE.Color(0x7df9ff));
+            self.hooks.shake(0.4);
+            self.hooks.beat(2);
+            if (hp <= 0) return 1;
+            self.hooks.say(hp === 2 ? "One. It is angry" : "Two. One more");
+            st = "idle";
+            t = 1.4;
+          } else if (t <= 0) {
+            st = "idle";
+            t = 1.6;
+          }
+        }
+        return left <= 0 ? 2 : 0;
+      },
+    };
+  }
+
 }

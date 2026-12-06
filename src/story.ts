@@ -179,6 +179,13 @@ export const PROLOGUE = ["The lanterns went out, one by one.", "Each kept a worl
 export const ENDING = [
   "The first lantern was never a lamp. It was a question.",
   "Six worlds answered. The weather leans in.",
+  "Paper learned to fold itself toward morning.",
+  "The marsh hums in a key it never had before.",
+  "Glass remembers the colour of every sky it held.",
+  "The library reads itself aloud, finally, in order.",
+  "The dunes keep time. Time, for once, keeps them.",
+  "The canals run neon over water that dreams of rain.",
+  "And the Hush, that long listening, hears the lanterns and has nothing left to say.",
   "All of it lit, at once, and no one hurried it.",
   "Fly on. The courier's work is never done, and never lonely.",
 ];

@@ -169,7 +169,7 @@ const ui = new UI(
     rewind: () => rewind(),
     fire: (on) => {
       touchFire = on;
-      if (on && jobs.active === "stealth") jobs.fire(craft);
+      if (on && (jobs.active === "stealth" || jobs.active === "defend")) jobs.fire(craft);
     },
     choose: (n) => choose(n),
   },
@@ -191,7 +191,7 @@ window.addEventListener("keydown", (e) => {
     toggleJournal(!journalOpen);
   } else if (e.code === "Escape") toggleJournal(false);
   else if (e.code === "KeyR") rewind();
-  else if (e.code === "KeyF" && jobs.active === "stealth") jobs.fire(craft);
+  else if (e.code === "KeyF" && (jobs.active === "stealth" || jobs.active === "defend")) jobs.fire(craft);
   else if (e.code === "KeyM") {
     save.sound = !save.sound;
     sound.setEnabled(save.sound);

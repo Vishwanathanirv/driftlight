@@ -7,7 +7,7 @@ export interface Mark {
   test(s: Save): boolean;
 }
 
-const JOBS = ["hoops", "race", "gunship", "stealth", "escape", "courier", "chase", "gauntlet"];
+const JOBS = ["hoops", "race", "gunship", "stealth", "escape", "courier", "chase", "gauntlet", "sequence", "defend", "duel"];
 const st = (s: Save, k: string): number => s.stats[k] ?? 0;
 
 /** Things worth doing, noticed and paid in shine. */
