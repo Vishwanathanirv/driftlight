@@ -53,6 +53,8 @@ const clampWorld = (v: THREE.Vector3): void => {
 export class Jobs {
   readonly group = new THREE.Group();
   private cur: Job | null = null;
+  /** 1 is the normal clock; contracts shorten it. */
+  tScale = 1;
   private own: { geo: THREE.BufferGeometry[]; mat: THREE.Material[]; obj: THREE.Object3D[] } = { geo: [], mat: [], obj: [] };
 
   constructor(
@@ -84,8 +86,9 @@ export class Jobs {
     this.cur?.fire?.(c);
   }
 
-  start(id: string, c: Craft): void {
+  start(id: string, c: Craft, diff = 0): void {
     if (this.cur) this.finish(2, true);
+    this.tScale = 1 - 0.2 * Math.max(0, Math.min(1, diff));
     const make: Record<string, () => Job> = {
       hoops: () =>
         this.course(c, { id: "hoops", title: "Sky Course", line: "Fly every ring. Dive for speed.", count: 8, step: 250, bend: 0.5, radius: 22, height: (x, z) => gnd(x, z) + rnd(40, 110), time: 52, bank: 0, shine: 14, win: "Course flown." }),
@@ -204,7 +207,7 @@ export class Jobs {
         (r.g.children[1] as THREE.Mesh).rotation.x = 0;
       }
     let k = 0;
-    let left = o.time;
+    let left = o.time * this.tScale;
     const label = o.id === "courier" ? ["pickup", "drop 1", "drop 2"] : [];
     const self = this;
     return {
@@ -216,7 +219,7 @@ export class Jobs {
       shine: o.shine,
       target: () => (k < pts.length ? pts[k] : null),
       urgency: () => Math.max(0, Math.min(1, 1 - left / 18)),
-      grade: () => Math.max(0, left) / (o.time + o.bank * (o.count - 1)),
+      grade: () => Math.max(0, left) / (o.time * self.tScale + o.bank * (o.count - 1)),
       info: () => `${label[k] ? label[k] + " · " : ""}${Math.min(k + 1, o.count)}/${o.count} · ${Math.ceil(left)} s`,
       update(dt, cr, time) {
         left -= dt;
@@ -263,7 +266,7 @@ export class Jobs {
     const theirs = this.glow(0xff5a6e, 1);
     const bolts: { m: THREE.Mesh; v: THREE.Vector3; life: number; own: boolean; tgt: number }[] = [];
     let cool = 0;
-    let left = 70;
+    let left = 70 * this.tScale;
     const tmp = new THREE.Vector3();
     const self = this;
     const shoot = (from: THREE.Vector3, to: THREE.Vector3, speed: number, own: boolean, tgt: number): void => {
@@ -300,7 +303,7 @@ export class Jobs {
         return b ? (b as THREE.Mesh).position : null;
       },
       urgency: () => Math.max(0, Math.min(1, 1 - left / 20)),
-      grade: () => Math.max(0, left) / 70,
+      grade: () => Math.max(0, left) / (70 * self.tScale),
       info: () => `${alive()} left · ${Math.ceil(left)} s${chainN >= 2 ? " · chain x" + chainN : ""}`,
       fire(cr) {
         if (cool > 0) return;
@@ -461,11 +464,11 @@ export class Jobs {
     let decoys = 3;
     let fireCool = 0;
     const lures: { p: THREE.Vector3; t: number; m: THREE.Mesh }[] = [];
-    let left = 95;
+    let left = 95 * this.tScale;
     const self = this;
     return {
       id: "stealth",
-      grade: () => Math.max(0, left) / 95,
+      grade: () => Math.max(0, left) / (95 * self.tScale),
       urgency: () => Math.max(0, Math.min(1, 1 - left / 18)),
       title: "Heist",
       line: "Take three tomes. F throws a decoy that draws the lights. One look and it is over.",
@@ -618,12 +621,12 @@ export class Jobs {
     p.y = gnd(p.x, p.z) + 40;
     let yaw = c.yaw;
     let held = 0;
-    let left = 62;
+    let left = 62 * this.tScale;
     let far = 0;
     const self = this;
     return {
       id: "chase",
-      grade: () => Math.max(0, left) / 62,
+      grade: () => Math.max(0, left) / (62 * self.tScale),
       title: "Pursuit",
       line: "Catch the runner. Stay on its tail until it stops fighting.",
       winLine: "Caught.",
@@ -715,7 +718,7 @@ export class Jobs {
     let phase: "show" | "play" = "show";
     let showT = 0;
     let k = 0;
-    let left = 95;
+    let left = 95 * this.tScale;
     return {
       id: "sequence",
       title: "Cipher",
@@ -723,7 +726,7 @@ export class Jobs {
       winLine: "Solved.",
       loseLine: "The pattern slipped.",
       shine: 20,
-      grade: () => Math.max(0, left) / 95,
+      grade: () => Math.max(0, left) / (95 * self.tScale),
       urgency: () => Math.max(0, Math.min(1, 1 - left / 16)),
       target: () => centre,
       info: () => `round ${round + 1}/3 · ${phase === "show" ? "watch" : `${k}/${seq.length}`} · ${Math.ceil(left)} s`,
@@ -928,7 +931,7 @@ export class Jobs {
     let st: "idle" | "tell" | "dash" | "stun" = "idle";
     let t = 1.8;
     let ang = 0;
-    let left = 85;
+    let left = 85 * this.tScale;
     const tell = (): number => [0.95, 0.78, 0.62][3 - hp] ?? 0.62;
     return {
       id: "duel",
@@ -937,7 +940,7 @@ export class Jobs {
       winLine: "It yields.",
       loseLine: "It outlasted you.",
       shine: 22,
-      grade: () => Math.max(0, left) / 85,
+      grade: () => Math.max(0, left) / (85 * self.tScale),
       urgency: () => Math.max(0, Math.min(1, 1 - left / 14)),
       target: () => p,
       info: () => `${"●".repeat(hp)}${"○".repeat(3 - hp)} · ${st === "stun" ? "strike" : st === "tell" ? "dodge" : "circle"} · ${Math.ceil(left)} s`,

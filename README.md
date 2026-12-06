@@ -44,6 +44,10 @@ Heat comes from smashing things and from failed jobs. Each star sends two Warden
 
 Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quick and Deep Rewind, Gust Tank, Cool Head, Courier's Cut. You start with a first-level Aegis. Jobs pay bronze, silver or gold by how much time you leave. Fourteen marks reward things worth doing. Skimming past solid things pays a little and refills the gust. Lanterns and portals set your respawn point.
 
+## Contracts
+
+Every world has a chain of four named contracts, each harder than the last (a shorter clock) and paying more. The beam stone hands out the next one, then goes back to random jobs. The objective line and the compass point to it once the lantern is lit. Progress shows in the journal. Finishing a chain earns Contractor; finishing every chain earns Fixer.
+
 ## Learning to play
 
 No tutorial screen. Short lessons appear once, at the moment they matter: steering, gust, solid things, hazards, Wardens, job stones, portals. The compass highlights the next step. The game-over screen names what ended the run and how to avoid it. The journal holds a field guide with every key and danger.

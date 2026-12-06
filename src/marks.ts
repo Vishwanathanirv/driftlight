@@ -13,6 +13,8 @@ const st = (s: Save, k: string): number => s.stats[k] ?? 0;
 
 /** Things worth doing, noticed and paid in shine. */
 export const MARKS: Mark[] = [
+  { id: "contractor", name: "Contractor", text: "Finish every contract in one world.", test: (s) => s.contracts.slice(0, STILL).some((c) => c >= 4) },
+  { id: "fixer", name: "Fixer", text: "Finish every contract in every world.", test: (s) => s.contracts.slice(0, STILL).every((c) => c >= 4) },
   { id: "first", name: "First Light", text: "Light a lantern.", test: (s) => s.lit.slice(0, STILL).some(Boolean) },
   { id: "six", name: "Eight Flames", text: "Light all eight lanterns.", test: (s) => s.lit.slice(0, STILL).every(Boolean) },
   { id: "hand", name: "Odd Jobs", text: "Finish four different jobs.", test: (s) => s.sigils.filter((x) => JOBS.includes(x)).length >= 4 },

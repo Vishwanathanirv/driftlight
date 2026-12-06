@@ -9,6 +9,7 @@ import { UPGRADES, level, price } from "./upgrades";
 import { MARKS } from "./marks";
 import { JOB_NAMES, VERSES } from "./verses";
 import { CONTROLS, DANGERS } from "./cause";
+import { CONTRACTS } from "./contracts";
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector(sel) as T;
 
@@ -457,7 +458,10 @@ export class UI {
         return got ? `<li>${l.title}<small>${l.text}</small></li>` : `<li class="no">Not yet found</li>`;
       });
       const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until eight lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
-      return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div><ul>${items.join("")}</ul></div>`;
+      const ct = CONTRACTS[i].length
+        ? `<div class="ct">${CONTRACTS[i].map((c, n) => `<div class="${(save.contracts[i] ?? 0) > n ? "got" : (save.contracts[i] ?? 0) === n ? "now" : ""}"><b>${n + 1}. ${c.title}</b><small>${c.brief}</small></div>`).join("")}</div>`
+        : "";
+      return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div>${ct}<ul>${items.join("")}</ul></div>`;
     });
     this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><button class="btn jshare" id="jsh">Share</button><h2>Journal</h2><div class="jmulti"><h3>Multiverse</h3>${PLACES.map((p, i) => {
       const open = i !== PLACE_COUNT - 1 || save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);

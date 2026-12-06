@@ -139,3 +139,24 @@ describe("score has a mood for every world", () => {
     expect(MOOD).toHaveLength(PLACE_COUNT);
   });
 });
+
+import { CONTRACTS, PER_WORLD } from "../src/contracts";
+describe("contracts", () => {
+  it("give every world four jobs its verse offers, each harder than the last", () => {
+    for (let i = 0; i < STILL; i++) {
+      expect(CONTRACTS[i]).toHaveLength(PER_WORLD);
+      CONTRACTS[i].forEach((c, n) => {
+        expect(V[i].jobs).toContain(c.job);
+        if (n > 0) expect(c.diff).toBeGreaterThanOrEqual(CONTRACTS[i][n - 1].diff);
+      });
+    }
+    expect(CONTRACTS[STILL]).toHaveLength(0);
+  });
+  it("keeps contract progress in range", () => {
+    const s = clean({ contracts: [9, -3, 2] });
+    expect(s.contracts).toHaveLength(PLACE_COUNT);
+    expect(s.contracts[0]).toBe(4);
+    expect(s.contracts[1]).toBe(0);
+    expect(s.contracts[2]).toBe(2);
+  });
+});

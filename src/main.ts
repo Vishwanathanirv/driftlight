@@ -12,6 +12,7 @@ import { VERSES } from "./verses";
 import { Portal } from "./portal";
 import { Police } from "./police";
 import { causeOf } from "./cause";
+import { CONTRACTS, PER_WORLD, contractReward } from "./contracts";
 import { dailySeed, today, useSlot } from "./save";
 import { disposeTree } from "./dispose";
 import { UPGRADES, aegisRecharge, buy, coolRate, cutRate, gustRate, level, rewindRecharge, rewindSeconds } from "./upgrades";
@@ -592,7 +593,7 @@ function portalDest(i: number): number {
   return j === STILL && game.litCount() < STILL ? 0 : j;
 }
 const gates: { i: number; x: number; y: number; z: number; dest: number; portal: Portal }[] = [];
-const quests: { x: number; y: number; z: number; jobs: string[]; mesh: THREE.Group }[] = [];
+const quests: { i: number; x: number; y: number; z: number; jobs: string[]; mesh: THREE.Group }[] = [];
 for (let i = 0; i < PLACE_COUNT; i++) {
   const b = beaconPos(i);
   const x = b.x + Math.cos(2.4) * (i === STILL ? 200 : 300);
@@ -616,7 +617,7 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   mesh.add(beam);
   mesh.position.set(qx, qy, qz);
   scene.add(mesh);
-  quests.push({ x: qx, y: qy, z: qz, jobs: jobList, mesh });
+  quests.push({ i, x: qx, y: qy, z: qz, jobs: jobList, mesh });
 }
 
 /** Cross to another world: mandala, halftone, white-out, and we are there. */
@@ -650,6 +651,15 @@ const jobs = new Jobs(bursts, {
   end(id, win, line, shine, medal) {
     ui.setBars(false);
     ui.setBanner(null);
+    const ac = activeContract;
+    activeContract = null;
+    if (win && ac && ac.job === id) {
+      const reward = contractReward(ac.n);
+      save.contracts[ac.place] = Math.max(save.contracts[ac.place] ?? 0, ac.n + 1);
+      save.shine += reward;
+      const done = save.contracts[ac.place] >= PER_WORLD;
+      window.setTimeout(() => ui.toast(done ? `All contracts done · ${names(ac.place)} · +${reward} shine` : `Contract paid · +${reward} shine · next: ${CONTRACTS[ac.place][ac.n + 1].title}`, 4200), 1600);
+    }
     if (win) {
       const first = !save.sigils.includes(id);
       if (first) save.sigils.push(id);
@@ -692,7 +702,25 @@ const jobs = new Jobs(bursts, {
 });
 scene.add(jobs.group);
 
+let activeContract: { place: number; n: number; job: string } | null = null;
+/** The stone offers the next contract in its world, then goes back to random jobs. */
+function startQuest(place: number, list: string[]): void {
+  if (jobs.active || dead || rewinding > 0) return;
+  const n = save.contracts[place] ?? 0;
+  const c = CONTRACTS[place]?.[n];
+  if (!c || n >= PER_WORLD) {
+    activeContract = null;
+    startJob(list);
+    return;
+  }
+  activeContract = { place, n, job: c.job };
+  gateCool = 6;
+  ui.toast(`Contract ${n + 1} of ${PER_WORLD} · ${c.title}`, 4200);
+  jobs.start(c.job, craft, c.diff);
+}
+
 function startJob(list: string | string[]): void {
+  activeContract = null;
   if (jobs.active || dead || rewinding > 0) return;
   const id = Array.isArray(list) ? list[Math.floor(Math.random() * list.length)] : list;
   gateCool = 6;
@@ -1060,7 +1088,7 @@ function frameBody(now: number): void {
       }
       for (const q of quests) {
         q.mesh.rotation.y += dt * 0.9;
-        if (gateCool <= 0 && !dead && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startJob(q.jobs);
+        if (gateCool <= 0 && !dead && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startQuest(q.i, q.jobs);
       }
     }
   }
@@ -1231,7 +1259,10 @@ function tintWater(ww: readonly number[]): void {
 
 function objective(pi: number): string {
   if (pi === STILL) return save.ended ? "Fly free" : "Listen";
-  if (save.lit[pi]) return "Lantern lit. Take a job or a portal";
+  if (save.lit[pi]) {
+    const n = save.contracts[pi] ?? 0;
+    return n < PER_WORLD ? `Contract ${n + 1} of ${PER_WORLD} · ${CONTRACTS[pi][n].title}` : "Contracts done. Try a portal";
+  }
   if (save.got[pi] < NEED[pi]) return `Gather sparks · ${NEED[pi] - save.got[pi]} to go`;
   if (!save.gates[pi]) return "Fly the lit rings";
   if (!save.keeper[pi]) return "Find the keeper";
@@ -1355,7 +1386,7 @@ function refreshHud(pi: number): void {
       qq = q;
     }
   }
-  if (qd < 2000) markers.push({ label: "Job", bearing: bear(qq.x, qq.z) });
+  if (qd < 2000) markers.push({ label: "Job", bearing: bear(qq.x, qq.z), hot: pi < STILL && save.lit[pi] && (save.contracts[pi] ?? 0) < PER_WORLD });
   const et = jobs.target() ?? events.target();
   if (et) markers.push({ label: "Event", bearing: bear(et.x, et.z) });
   ui.setQuests(rows);
