@@ -13,6 +13,6 @@ describe("save", () => {
     expect(s.lit).toHaveLength(PLACE_COUNT);
     expect(s.found).toEqual(["1:2"]);
     expect(s.at!.y).toBe(900);
-    expect(s.cam).toBe("chase");
+    expect(s.cam).toBe("auto");
   });
 });
