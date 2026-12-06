@@ -93,3 +93,49 @@ describe("game over reasons", () => {
     expect(causeOf("nope").what).toBeTruthy();
   });
 });
+
+import { PLACES, PLACE_COUNT, STILL, groundHeight as gh, SEA as SEALEVEL } from "../src/places";
+import { VERSES as V } from "../src/verses";
+import { LORE as L } from "../src/story";
+import { NEED as N } from "../src/game";
+
+describe("eight worlds and the still point", () => {
+  it("keeps every per-world table the same length", () => {
+    expect(STILL).toBe(8);
+    expect(PLACE_COUNT).toBe(9);
+    expect(V).toHaveLength(PLACE_COUNT);
+    expect(L).toHaveLength(PLACE_COUNT);
+    expect(N).toHaveLength(PLACE_COUNT);
+    expect(PLACES[STILL].id).toBe("still");
+  });
+  it("gives the space and dragon worlds dry, varied ground", () => {
+    for (const i of [6, 7]) {
+      let lo = Infinity;
+      let hi = -Infinity;
+      for (let k = 0; k < 400; k++) {
+        const h = gh(PLACES[i].x + Math.cos(k) * (k % 90) * 9, PLACES[i].z + Math.sin(k) * (k % 90) * 9);
+        lo = Math.min(lo, h);
+        hi = Math.max(hi, h);
+      }
+      expect(hi - lo).toBeGreaterThan(18);
+      expect(hi).toBeGreaterThan(SEALEVEL);
+    }
+  });
+  it("moves an old seven-slot save so the Still Point stays last", () => {
+    const old = clean({ got: [1, 2, 3, 4, 5, 6, 9], lit: [true, false, false, false, false, false, true], gates: [], keeper: [], found: ["6:1", "0:2"], at: { x: 1, y: 100, z: 2, yaw: 0 } });
+    expect(old.got).toHaveLength(9);
+    expect(old.got[6]).toBe(0);
+    expect(old.got[7]).toBe(0);
+    expect(old.got[8]).toBe(9);
+    expect(old.lit[8]).toBe(true);
+    expect(old.found).toContain("8:1");
+    expect(old.at).toBeNull();
+  });
+});
+
+import { MOOD } from "../src/music";
+describe("score has a mood for every world", () => {
+  it("covers every place", () => {
+    expect(MOOD).toHaveLength(PLACE_COUNT);
+  });
+});

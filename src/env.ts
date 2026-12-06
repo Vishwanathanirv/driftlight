@@ -91,6 +91,7 @@ export class Env {
       // The marsh, the neon and the glass skies are night skies.
       if (i === 1 || i === 5) stars += w[i];
       if (i === 2) stars += w[i] * 0.5;
+      if (i === 6) stars += w[i] * 1.8;
     }
     this.u.uStars.value = stars;
     this.fog.near = 40;

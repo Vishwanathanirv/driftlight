@@ -17,6 +17,8 @@ export const VERSES: Verse[] = [
   { genre: "Stealth", mode: "sneak", jobs: ["stealth", "courier", "sequence"], hint: "Stay out of the light" },
   { genre: "Escape", mode: "hover", jobs: ["escape", "race", "duel"], hint: "Never stop" },
   { genre: "Courier", mode: "hover", jobs: ["courier", "chase", "defend"], hint: "Pick up, drop off, beat the clock" },
+  { genre: "Orbit", mode: "glide", jobs: ["hoops", "chase", "sequence", "defend"], hint: "Low gravity. Drift, then burn" },
+  { genre: "Dragonback", mode: "gun", jobs: ["gunship", "duel", "gauntlet"], hint: "F breathes fire" },
   { genre: "Free roam", mode: "glide", jobs: ["gauntlet", "hoops", "duel", "defend", "sequence"], hint: "Anything goes" },
 ];
 

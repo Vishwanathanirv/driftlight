@@ -1,3 +1,4 @@
+import { STILL } from "./places";
 import type { Save } from "./save";
 
 export interface Mark {
@@ -12,8 +13,8 @@ const st = (s: Save, k: string): number => s.stats[k] ?? 0;
 
 /** Things worth doing, noticed and paid in shine. */
 export const MARKS: Mark[] = [
-  { id: "first", name: "First Light", text: "Light a lantern.", test: (s) => s.lit.slice(0, 6).some(Boolean) },
-  { id: "six", name: "Six Flames", text: "Light all six lanterns.", test: (s) => s.lit.slice(0, 6).every(Boolean) },
+  { id: "first", name: "First Light", text: "Light a lantern.", test: (s) => s.lit.slice(0, STILL).some(Boolean) },
+  { id: "six", name: "Eight Flames", text: "Light all eight lanterns.", test: (s) => s.lit.slice(0, STILL).every(Boolean) },
   { id: "hand", name: "Odd Jobs", text: "Finish four different jobs.", test: (s) => s.sigils.filter((x) => JOBS.includes(x)).length >= 4 },
   { id: "roster", name: "Full Roster", text: "Finish every kind of job.", test: (s) => JOBS.every((j) => s.sigils.includes(j)) },
   { id: "gold", name: "Gold Standard", text: "Earn three gold medals.", test: (s) => Object.values(s.medals).filter((m) => m >= 3).length >= 3 },

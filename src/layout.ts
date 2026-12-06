@@ -1,5 +1,5 @@
 import { clamp, hash2, lerp } from "./math";
-import { PLACES, SEA, groundHeight } from "./places";
+import { PLACES, SEA, groundHeight, STILL } from "./places";
 
 export interface Pt {
   x: number;
@@ -16,18 +16,18 @@ const at = (i: number, ang: number, r: number, lift: number): Pt => {
 
 /** The lantern of each place stands at its middle. */
 export const beaconPos = (i: number): Pt => at(i, 0, 0, 0);
-export const LANDMARKS = [6, 6, 6, 6, 6, 6, 3];
+export const LANDMARKS = [6, 6, 6, 6, 6, 6, 6, 6, 3];
 
 /** Six landmarks in a loose ring round the lantern. */
 export function landmarkPos(i: number, k: number): Pt {
   const ang = (k / LANDMARKS[i]) * Math.PI * 2 + hash2(i, 5, 71) * 2;
-  const r = i === 6 ? 330 + k * 110 : 620 + 520 * hash2(i, k, 73);
+  const r = i === STILL ? 330 + k * 110 : 620 + 520 * hash2(i, k, 73);
   return at(i, ang, r, 0);
 }
 
 export function keeperPos(i: number): Pt {
   const ang = hash2(i, 9, 79) * Math.PI * 2;
-  const r = i === 6 ? 160 : 330 + 160 * hash2(i, 8, 83);
+  const r = i === STILL ? 160 : 330 + 160 * hash2(i, 8, 83);
   return at(i, ang, r, 30);
 }
 

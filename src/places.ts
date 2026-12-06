@@ -52,8 +52,9 @@ export interface Place {
 }
 
 const RING = 3600;
+const WORLD_COUNT = 8;
 const at = (i: number): [number, number] => {
-  const a = (i * Math.PI) / 3 - Math.PI / 2;
+  const a = (i * Math.PI * 2) / WORLD_COUNT - Math.PI / 2;
   return [Math.cos(a) * RING, Math.sin(a) * RING];
 };
 
@@ -188,6 +189,48 @@ export const PLACES: readonly Place[] = [
     fps: 24,
   },
   {
+    id: "orbit",
+    name: "The Slow Orbit",
+    line: "Gravity left. The lantern stayed.",
+    x: at(6)[0],
+    z: at(6)[1],
+    sky: [0x000003, 0x04061a, 0x1a2250],
+    fog: 0x04051a,
+    fogFar: 2600,
+    ground: [0x1b1d2c, 0x7d819a, 0x0b0c14],
+    sun: 0xe8f0ff,
+    sunPower: 3.4,
+    hemiSky: 0x2a3566,
+    hemiGround: 0x05060c,
+    accent: "#ffc477",
+    style: st({ bloom: 0.5, contrast: 1.32, grain: 0.09, sat: 0.85, tint: [0.96, 1.0, 1.1], vignette: 0.5, chroma: 0.12 }),
+    motion: "breathe",
+    air: { pull: 0.32, gust: 0 },
+    music: { root: 55, scale: [0, 7, 12, 14, 19], wave: "sine" },
+    fps: 0,
+  },
+  {
+    id: "ember",
+    name: "The Ember Spine",
+    line: "Something very large is breathing under the mountain.",
+    x: at(7)[0],
+    z: at(7)[1],
+    sky: [0x120303, 0x5a1608, 0xff8a3a],
+    fog: 0x4a1608,
+    fogFar: 1500,
+    ground: [0x1c0f0c, 0x7a4630, 0x0b0605],
+    sun: 0xffa860,
+    sunPower: 2.5,
+    hemiSky: 0xff7a40,
+    hemiGround: 0x240a06,
+    accent: "#ff7a2e",
+    style: st({ bloom: 0.7, contrast: 1.2, grain: 0.06, sat: 1.2, tint: [1.12, 0.92, 0.8], vignette: 0.42, outline: 0.15 }),
+    motion: "breathe",
+    air: { pull: 1.0, gust: 0.55 },
+    music: { root: 73.4, scale: [0, 1, 4, 7, 8], wave: "sawtooth" },
+    fps: 0,
+  },
+  {
     id: "still",
     name: "The Still Point",
     line: "Where the weather stops to think.",
@@ -211,7 +254,8 @@ export const PLACES: readonly Place[] = [
 ];
 
 export const PLACE_COUNT = PLACES.length;
-export const STILL = 6;
+/** The Still Point is always last: the centre every other world ring around. */
+export const STILL = PLACES.length - 1;
 export const WORLD_R = 6400;
 const SOFT = 380;
 
@@ -271,6 +315,32 @@ export function placeHeight(i: number, x: number, z: number): number {
       const edge = Math.min(110 - dx, 110 - dz);
       const canal = 1 - smooth(edge / 22);
       return 15 + 9 * hash2(bx, bz, 31) - 26 * canal;
+    }
+    case 6: {
+      // Regolith plains pocked with craters.
+      const cs = 520;
+      const cx = Math.floor(x / cs);
+      const cz = Math.floor(z / cs);
+      let h = 34 + 16 * fbm(x / 800, z / 800, 4, 41);
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const ix = cx + dx;
+          const iz = cz + dz;
+          const px = (ix + 0.2 + 0.6 * hash2(ix, iz, 43)) * cs;
+          const pz = (iz + 0.2 + 0.6 * hash2(ix, iz, 45)) * cs;
+          const rad = 90 + 110 * hash2(ix, iz, 47);
+          const t = Math.hypot(x - px, z - pz) / rad;
+          if (t < 1) h -= 28 * (1 - t * t);
+          else if (t < 1.25) h += 7 * (1 - smooth((t - 1) / 0.25));
+        }
+      }
+      return h;
+    }
+    case 7: {
+      // A dragon's spine: a hard ridge, lava lakes in the valleys.
+      const r = ridge(x / 540, z / 540, 4, 53);
+      const lava = fbm(x / 380 + 17, z / 380, 3, 59);
+      return 14 + 215 * Math.pow(r, 1.9) + 14 * fbm(x / 130, z / 130, 3, 61) - (lava < 0.4 ? (0.4 - lava) * 130 : 0);
     }
     default: {
       const r = Math.hypot(x, z);

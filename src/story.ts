@@ -156,8 +156,50 @@ export const LORE: Lore[] = [
   },
   {
     keeper: {
+      name: "Pilot Ansa",
+      lines: ["Signal received. Four hundred years late, but received.", "Gravity left first. The lantern stayed, out of stubbornness.", "I have been counting the stars since. I keep losing count on purpose."],
+      ask: "How do I light it again?",
+      replies: [
+        { label: "Gather the drifting dust", reply: "Dust remembers being a star. Follow the glitter, it knows the way." },
+        { label: "Fly the beacon rings", reply: "Ring after ring, the way a clock learns what time is." },
+      ],
+      gift: "Take this. A minute I saved. Spend it on something slow.",
+    },
+    landmarks: [
+      { title: "The Last Spacesuit", text: "Still waving. Nobody has told it the shift is over." },
+      { title: "A Window With No Ship", text: "It looks out on exactly one star. It has opinions about it." },
+      { title: "Orbit Without a Planet", text: "Circling out of habit. Very graceful about it." },
+      { title: "The Quiet Antenna", text: "Listening for a voice it already heard once, and kept." },
+      { title: "Garden Under Glass", text: "One tomato, enormous, at peace." },
+      { title: "The Clock That Slowed", text: "Near the big dark, an hour is a generous thing." },
+    ],
+    whispers: ["Out here an hour can be a long breath.", "The dark is not empty. It is saving room.", "Somewhere a planet is practising its sunrise.", "Do not look for the end of the quiet. It looks for you."],
+  },
+  {
+    keeper: {
+      name: "Old Cinder",
+      lines: ["Little courier. You smell of rain. I have not smelled rain since the sky was mine.", "They say my kind are gone. We are only sleeping slowly.", "The lantern is my last coal. I would very much like it kept."],
+      ask: "Will you carry me, then?",
+      replies: [
+        { label: "Fly with me", reply: "Ha. Then hold on. I do not take corners politely." },
+        { label: "Rest, I will carry the light", reply: "Kind. Rare. I will remember it for a century or two." },
+      ],
+      gift: "Take a scale. It is warm. It will stay warm.",
+    },
+    landmarks: [
+      { title: "The Spine", text: "A ridge that is, on reflection, a back. Do not step on it." },
+      { title: "Rib Cathedral", text: "Someone built a church inside a sleeping chest. It hums." },
+      { title: "Lava Falls", text: "The river here is the wrong colour and entirely sure of itself." },
+      { title: "Obsidian Mirror", text: "Shows you the courier you will be. Slightly taller." },
+      { title: "The Hoard That Wasn't", text: "Gold, once. Now mostly stories, which weigh less and shine more." },
+      { title: "Egg, Warm", text: "Do not wake it. Do not tell it it is late." },
+    ],
+    whispers: ["Warm air rises. So do you, if you ask nicely.", "A wing-shadow crosses the valley and does not belong to anyone you can see.", "Somewhere below, a mountain turns over in its sleep.", "Smoke writes small letters on the sky. Mostly apologies."],
+  },
+  {
+    keeper: {
       name: "The Weather",
-      lines: ["There you are. I was between two ideas.", "I am what is left when every story is told once. Quiet, mostly. Polite about it.", "Six lanterns relit. That is a lot of someone's attention."],
+      lines: ["There you are. I was between two ideas.", "I am what is left when every story is told once. Quiet, mostly. Polite about it.", "Eight lanterns relit. That is a lot of someone's attention."],
       ask: "Will it rain again?",
       replies: [
         { label: "I hope so", reply: "Good. A world needs something to complain about." },
@@ -178,13 +220,15 @@ export const PROLOGUE = ["The lanterns went out, one by one.", "Each kept a worl
 
 export const ENDING = [
   "The first lantern was never a lamp. It was a question.",
-  "Six worlds answered. The weather leans in.",
+  "Eight worlds answered. The weather leans in.",
   "Paper learned to fold itself toward morning.",
   "The marsh hums in a key it never had before.",
   "Glass remembers the colour of every sky it held.",
   "The library reads itself aloud, finally, in order.",
   "The dunes keep time. Time, for once, keeps them.",
   "The canals run neon over water that dreams of rain.",
+  "In the slow orbit, the last hour finally finished its sentence.",
+  "Under the mountain, something very large exhaled, and the whole spine glowed.",
   "And the Hush, that long listening, hears the lanterns and has nothing left to say.",
   "All of it lit, at once, and no one hurried it.",
   "Fly on. The courier's work is never done, and never lonely.",

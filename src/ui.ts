@@ -1,5 +1,5 @@
 import "./style.css";
-import { PLACES, PLACE_COUNT } from "./places";
+import { PLACES, PLACE_COUNT, STILL } from "./places";
 import { LORE, type Reply } from "./story";
 import type { Save } from "./save";
 import { CAMERAS } from "./craft";
@@ -127,7 +127,7 @@ export class UI {
     db.addEventListener("click", () => h.begin(true, true));
     tb.append(db);
     $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Each world plays its own genre. Portals cross between worlds. Beams offer jobs. F fires. R rewinds time. Buildings are solid. Smash things and the Wardens come. One hit and it is over. On a phone: drag to steer.";
-    for (let i = 0; i < 6; i++) this.pips.append(document.createElement("i"));
+    for (let i = 0; i < STILL; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
     $("#b-j").addEventListener("click", () => h.journal(true));
@@ -456,13 +456,13 @@ export class UI {
         if (got) found++;
         return got ? `<li>${l.title}<small>${l.text}</small></li>` : `<li class="no">Not yet found</li>`;
       });
-      const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until six lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
+      const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until eight lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
       return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div><ul>${items.join("")}</ul></div>`;
     });
     this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><button class="btn jshare" id="jsh">Share</button><h2>Journal</h2><div class="jmulti"><h3>Multiverse</h3>${PLACES.map((p, i) => {
       const open = i !== PLACE_COUNT - 1 || save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);
       return `<div class="wd" style="--ac:${p.accent}"><b>${p.name}</b><small>${VERSES[i].genre}</small>${open ? `<button class="btn" data-go="${i}">Travel</button>` : "<em>Sealed</em>"}</div>`;
-    }).join("")}</div><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop jguide"><h3>Field guide</h3>${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
+    }).join("")}</div><div class="sub">${found} found · ${save.lit.slice(0, STILL).filter(Boolean).length} of ${STILL} lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop jguide"><h3>Field guide</h3>${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
       const l = level(save, u.id);
       const p = price(save, u.id);
       return `<div class="up"><b>${u.name}</b><small>${u.text} Now ${u.note[l]}${p !== null ? ", next " + u.note[l + 1] : ""}</small><span class="lv">${"●".repeat(l)}${"○".repeat(u.cost.length - l)}</span>${p === null ? '<em>Full</em>' : `<button class="btn" data-up="${u.id}" ${save.shine < p ? "disabled" : ""}>${p} shine</button>`}</div>`;

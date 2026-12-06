@@ -77,8 +77,8 @@ function bump(n: number): void {
 }
 function share(): void {
   const gold = Object.values(save.medals).filter((v) => v >= 3).length;
-  const lit = save.lit.slice(0, 6).filter(Boolean).length;
-  const text = `Driftlight · ${save.daily || "journey"}\n${lit}/6 lanterns · ${gold} gold · ${save.marks.length} marks · ${save.stats.deaths ?? 0} falls · ${Math.round(save.time / 60)} min`;
+  const lit = save.lit.slice(0, STILL).filter(Boolean).length;
+  const text = `Driftlight · ${save.daily || "journey"}\n${lit}/${STILL} lanterns · ${gold} gold · ${save.marks.length} marks · ${save.stats.deaths ?? 0} falls · ${Math.round(save.time / 60)} min`;
   const done = (): void => ui.toast("Copied", 1600);
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => ui.toast(text.replace("\n", " · "), 6000));
   else ui.toast(text.replace("\n", " · "), 6000);
@@ -274,7 +274,7 @@ function travelTo(i: number): void {
     ui.toast("Not now", 1400);
     return;
   }
-  if (i === STILL && game.litCount() < 6) return;
+  if (i === STILL && game.litCount() < STILL) return;
   toggleJournal(false);
   travel(i);
 }
@@ -360,11 +360,11 @@ const hooks: Hooks = {
     sound.chord(i);
     flashV = 0.6;
     ui.setLit(save.lit);
-    env.glow = game.litCount() / 6;
+    env.glow = game.litCount() / STILL;
     const b = beaconPos(i);
     focusOn(new THREE.Vector3(b.x, b.y + 80, b.z), 4.2);
     rig.shake = 0.5;
-    ui.say([{ text: `The lantern of ${names(i)} burns again.` }, ...(game.litCount() === 6 ? [{ text: "All six burn. The Still Point is open." }] : [])]);
+    ui.say([{ text: `The lantern of ${names(i)} burns again.` }, ...(game.litCount() === STILL ? [{ text: "All eight burn. The Still Point is open." }] : [])]);
     store(save);
   },
   ending() {
@@ -515,7 +515,7 @@ function die(): void {
 
 function showGameOver(): void {
   const sparks = save.got.reduce((a, b) => a + b, 0);
-  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit`, `${save.shine} shine kept`], respawn, canRewind() ? rewind : null, causeOf(lastKind));
+  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, STILL).filter(Boolean).length} of ${STILL} lanterns lit`, `${save.shine} shine kept`], respawn, canRewind() ? rewind : null, causeOf(lastKind));
 }
 
 /** Time runs backwards for a moment: the last seconds replay in reverse and whatever was hunting you is undone. */
@@ -589,7 +589,7 @@ function respawn(): void {
 /** A portal in every world crosses to another one. Quest stones offer the side quests. */
 function portalDest(i: number): number {
   const j = (i + 1) % PLACE_COUNT;
-  return j === STILL && game.litCount() < 6 ? 0 : j;
+  return j === STILL && game.litCount() < STILL ? 0 : j;
 }
 const gates: { i: number; x: number; y: number; z: number; dest: number; portal: Portal }[] = [];
 const quests: { x: number; y: number; z: number; jobs: string[]; mesh: THREE.Group }[] = [];
@@ -787,7 +787,7 @@ function begin(cont: boolean, daily = false): void {
   ui.hideTitle();
   playing = true;
   sinceBegin = 0;
-  env.glow = game.litCount() / 6;
+  env.glow = game.litCount() / STILL;
   if (!save.intro) {
     save.intro = true;
     ui.say(PROLOGUE.map((t) => ({ text: t })));
@@ -1209,6 +1209,8 @@ const SEA_COLORS: [number, number][] = [
   [0xb08a52, 0xe8d7a8],
   [0x4a2e14, 0xb88848],
   [0x0e0828, 0x6a2ab8],
+  [0x000010, 0x1a2a5a],
+  [0x3a0a02, 0xff6a1a],
   [0x20242c, 0x8a93a2],
 ];
 const waterC = SEA_COLORS.map(([a, b]) => ({ deep: new THREE.Color(a), shallow: new THREE.Color(b) }));
@@ -1304,13 +1306,13 @@ function refreshHud(pi: number): void {
       markers.push({ label: "Lantern", bearing: bear(b.x, b.z), hot: lanternHot });
     }
   } else {
-    rows.push({ label: "lanterns", value: `${game.litCount()}/6`, done: game.litCount() >= 6 });
-    if (game.litCount() >= 6) {
+    rows.push({ label: "lanterns", value: `${game.litCount()}/${STILL}`, done: game.litCount() >= STILL });
+    if (game.litCount() >= STILL) {
       const b = beaconPos(STILL);
       markers.push({ label: "Still Point", bearing: bear(b.x, b.z) });
     }
   }
-  if (pi < STILL && save.lit[pi] && game.litCount() < 6) {
+  if (pi < STILL && save.lit[pi] && game.litCount() < STILL) {
     // Lead the way to the nearest lantern still dark.
     let best = -1;
     let bd = Infinity;
@@ -1328,7 +1330,7 @@ function refreshHud(pi: number): void {
       markers.push({ label: names(best), bearing: bear(b.x, b.z) });
     }
   }
-  if (game.litCount() >= 6 && pi < STILL) {
+  if (game.litCount() >= STILL && pi < STILL) {
     const b = beaconPos(STILL);
     markers.push({ label: "Still Point", bearing: bear(b.x, b.z) });
   }

@@ -10,7 +10,7 @@ import type { Save } from "./save";
 import { buildKeeper, buildLandmark } from "./shapes";
 import { LORE } from "./story";
 
-export const NEED = [7, 7, 7, 7, 7, 7, 0];
+export const NEED = [7, 7, 7, 7, 7, 7, 7, 7, 0];
 
 export interface Hooks {
   enter(i: number): void;
@@ -91,7 +91,7 @@ export class Game {
     for (let i = 0; i < PLACE_COUNT; i++) {
       const b = this.beacons[i];
       const lit = this.save.lit[i] || (i === STILL && this.save.ended > 0);
-      const open = i !== STILL || this.litCount() >= 6;
+      const open = i !== STILL || this.litCount() >= STILL;
       b.mat.opacity = lit ? 0.5 : open ? 0.2 : 0.07;
       (b.core.material as THREE.MeshBasicMaterial).color.copy(lit ? accent[i] : this.col.set(0x56606e).lerp(accent[i], open ? 0.35 : 0));
     }
@@ -331,7 +331,7 @@ export class Game {
     }
     const sp = beaconPos(STILL);
     if (this.endingFired && (sp.x - px) ** 2 + (sp.z - pz) ** 2 > 260 * 260) this.endingFired = this.endingHold;
-    if (!this.endingFired && this.litCount() >= 6 && (sp.x - px) ** 2 + (sp.z - pz) ** 2 < 120 * 120 && py > sp.y + 40) {
+    if (!this.endingFired && this.litCount() >= STILL && (sp.x - px) ** 2 + (sp.z - pz) ** 2 < 120 * 120 && py > sp.y + 40) {
       this.endingFired = true;
       this.save.lit[STILL] = true;
       this.save.ended++;

@@ -112,6 +112,8 @@ const WEATHER: Weather[] = [
   { fall: [1.6, -0.8, 0.5], color: 0xf0e0b8, size: 1.5, alpha: 0.85, streak: 0 },
   { fall: [0.5, 3.2, 0.5], color: 0xffa842, size: 1.2, alpha: 1.0, streak: 0 },
   { fall: [-5, -90, -2], color: 0x9ad8ff, size: 1.0, alpha: 0.6, streak: 3.2 },
+  { fall: [0.15, 0.05, 0.1], color: 0xcfe0ff, size: 0.9, alpha: 0.55, streak: 0 },
+  { fall: [1.2, 5.5, 0.8], color: 0xff8a3a, size: 1.5, alpha: 1.0, streak: 0 },
   { fall: [0, 0.3, 0], color: 0xffffff, size: 1.0, alpha: 0.7, streak: 0 },
 ];
 

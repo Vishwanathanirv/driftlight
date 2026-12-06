@@ -1,8 +1,8 @@
 # Driftlight
 
-A 3D game that never ends the way you expect. Cross seven worlds, each with its own look, motion, craft and sound. Something is always about to interrupt.
+A 3D game that never ends the way you expect. Cross nine places, each with its own look, motion, craft and sound. Something is always about to interrupt.
 
-Six lanterns, then the Still Point. Hit things and your hull drops. Lose it all and it is game over; you come back in the same world.
+Eight lanterns, then the Still Point. One hit ends the run, after one warning from the Aegis. You come back in the same world.
 
 ## Every journey is different
 
@@ -12,7 +12,7 @@ One seed per journey picks, for each world:
 - the cuts the camera director makes (12 cameras)
 - the craft's livery
 
-Seven crafts, one per world: paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, lantern orb.
+Nine crafts, one per place: paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, space shuttle, dragon, lantern orb. The Slow Orbit has low gravity under a black sky; the Ember Spine is a dragon ridge with lava lakes. The journal lists every world with a Travel button.
 
 ## Verses
 

@@ -75,8 +75,22 @@ const arr = <T>(v: unknown, n: number, ok: (x: unknown) => x is T, def: T): T[] 
 const isB = (x: unknown): x is boolean => typeof x === "boolean";
 const isN = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x) && x >= 0 && x < 1e7;
 
+/** Saves from before the two new worlds have seven slots: slide the Still Point to the end. */
+function widen<T>(a: unknown, fill: T): unknown {
+  return Array.isArray(a) && a.length === 7 ? [...a.slice(0, 6), fill, fill, a[6]] : a;
+}
+
 export function clean(raw: unknown): Save {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Save>;
+  const old = Array.isArray(r.got) && r.got.length === 7;
+  if (old) {
+    r.got = widen(r.got, 0) as number[];
+    r.gates = widen(r.gates, false) as boolean[];
+    r.keeper = widen(r.keeper, false) as boolean[];
+    r.lit = widen(r.lit, false) as boolean[];
+    r.at = null;
+    if (Array.isArray(r.found)) r.found = r.found.map((s) => (typeof s === "string" ? s.replace(/^6:/, "8:") : s));
+  }
   const f = fresh();
   const at = r.at && typeof r.at === "object" && [r.at.x, r.at.y, r.at.z, r.at.yaw].every((n) => typeof n === "number" && Number.isFinite(n)) ? { x: r.at.x, y: Math.min(900, Math.max(5, r.at.y)), z: r.at.z, yaw: r.at.yaw } : null;
   return {

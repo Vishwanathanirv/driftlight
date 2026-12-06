@@ -117,6 +117,12 @@ export class Hazards {
       case 5:
         g = new THREE.BoxGeometry(15, h, 15);
         break;
+      case 6:
+        g = new THREE.IcosahedronGeometry(1, 0).scale(11, h / 2, 11);
+        break;
+      case 7:
+        g = new THREE.ConeGeometry(12, h, 4);
+        break;
       default:
         g = new THREE.CylinderGeometry(7, 10, h, 4);
     }

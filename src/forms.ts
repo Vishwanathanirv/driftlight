@@ -213,7 +213,94 @@ export function buildForms(accent: THREE.Color): Forms {
     }
   }
 
-  // 6 Still: a lantern orb and two slow halos.
+  // 6 Orbit: a long-range shuttle with solar panels and a steady engine glow.
+  {
+    const flames: THREE.Mesh[] = [];
+    const panels: THREE.Object3D[] = [];
+    const g = add(
+      (t, _s, sp, b) => {
+        flames.forEach((f, i) => f.scale.set(1, 0.8 + 0.7 * (sp + b) + Math.sin(t * 34 + i * 2) * 0.1, 1));
+        panels.forEach((p, i) => (p.rotation.z = Math.sin(t * 0.7 + i * 2) * 0.05));
+      },
+      [0, 0.66, 0.1, 0.9],
+    );
+    g.add(mesh(new THREE.CapsuleGeometry(0.55, 2.7, 4, 10), hull, 0, 0.1, 0, Math.PI / 2));
+    g.add(mesh(new THREE.ConeGeometry(0.5, 1.5, 10), dark, 0, 0.1, 2.6, Math.PI / 2));
+    g.add(mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.18, 12), wingMat, 0, 0.1, -0.3, Math.PI / 2));
+    g.add(mesh(new THREE.BoxGeometry(0.5, 0.06, 0.9), glass, 0, 0.62, 1.1));
+    for (const side of [-1, 1]) {
+      const p = new THREE.Group();
+      p.position.set(side * 0.62, 0.1, -0.2);
+      p.add(mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 5), dark, side * 0.8, 0, 0, 0, 0, Math.PI / 2));
+      p.add(mesh(new THREE.BoxGeometry(2.6, 0.05, 1.5), wingMat, side * 2.4, 0, 0));
+      p.add(mesh(new THREE.BoxGeometry(2.6, 0.06, 0.05), trimMat, side * 2.4, 0.02, 0));
+      g.add(p);
+      panels.push(p);
+      const f = mesh(new THREE.ConeGeometry(0.26, 1.8, 7), new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), side * 0.3, 0.1, -3.2, -Math.PI / 2);
+      g.add(f);
+      flames.push(f);
+    }
+  }
+
+  // 7 Ember: a dragon. Wings beat, the tail follows a beat behind, the rider sits on its back.
+  {
+    const hide = new THREE.MeshStandardMaterial({ color: 0x3b1511, roughness: 0.55, flatShading: true });
+    const belly = new THREE.MeshStandardMaterial({ color: 0xc2662a, roughness: 0.6, flatShading: true });
+    const fire = new THREE.MeshStandardMaterial({ color: 0xffb36a, emissive: accent, emissiveIntensity: 1.2, flatShading: true });
+    const wings: THREE.Object3D[] = [];
+    const tail: THREE.Object3D[] = [];
+    let head: THREE.Object3D;
+    const g = add(
+      (t, _s, sp, b, roll) => {
+        const a = Math.sin(t * (3.6 + sp * 2.6)) * (0.6 + sp * 0.2 - b * 0.3);
+        wings[0].rotation.z = a;
+        wings[1].rotation.z = -a;
+        tail.forEach((seg, i) => (seg.rotation.y = Math.sin(t * 2.2 - i * 0.8) * 0.26 - roll * 0.12));
+        head.rotation.x = Math.sin(t * 1.3) * 0.06 - b * 0.12;
+        fire.emissiveIntensity = 0.9 + Math.sin(t * 3) * 0.3 + b * 1.4;
+      },
+      [0, 1.0, 0.4, 0.9],
+    );
+    g.add(mesh(new THREE.CapsuleGeometry(0.72, 3.0, 4, 8), hide, 0, 0.1, 0, Math.PI / 2));
+    g.add(mesh(new THREE.CapsuleGeometry(0.5, 2.4, 4, 8), belly, 0, -0.32, 0.1, Math.PI / 2));
+    g.add(mesh(new THREE.SphereGeometry(0.42, 8, 6), fire, 0, 0.12, 1.4));
+    // Neck and head.
+    g.add(mesh(new THREE.ConeGeometry(0.46, 2.0, 6), hide, 0, 0.7, 2.7, Math.PI / 2 - 0.5));
+    head = new THREE.Group();
+    head.position.set(0, 1.25, 3.7);
+    head.add(mesh(new THREE.ConeGeometry(0.46, 1.5, 6), hide, 0, 0, 0.5, Math.PI / 2));
+    head.add(mesh(new THREE.BoxGeometry(0.5, 0.12, 0.7), belly, 0, -0.22, 0.3));
+    for (const side of [-1, 1]) {
+      head.add(mesh(new THREE.ConeGeometry(0.1, 0.8, 4), brass, side * 0.26, 0.38, -0.25, -0.9));
+      head.add(mesh(new THREE.SphereGeometry(0.09, 6, 5), fire, side * 0.24, 0.16, 0.2));
+    }
+    g.add(head);
+    // Wings: a membrane stretched on three finger bones.
+    for (const side of [-1, 1]) {
+      const w = new THREE.Group();
+      w.position.set(side * 0.55, 0.62, 0.4);
+      w.add(tri([0, 0, 1.2], [side * 5.8, 0.5, 0.4], [0, 0, -1.7], wingMat));
+      w.add(tri([side * 5.8, 0.5, 0.4], [side * 3.6, 0.2, -2.8], [0, 0, -1.7], hide));
+      w.add(mesh(new THREE.CylinderGeometry(0.06, 0.09, 6, 5), hide, side * 2.9, 0.25, 0.4, 0, 0, Math.PI / 2));
+      w.add(mesh(new THREE.CylinderGeometry(0.04, 0.06, 3.4, 5), hide, side * 2.3, 0.1, -1.0, 0, 0.35 * side, Math.PI / 2));
+      g.add(w);
+      wings.push(w);
+    }
+    // Tail: five segments, each carrying the next, so the sway travels.
+    let parent: THREE.Object3D = g;
+    for (let i = 0; i < 5; i++) {
+      const seg = new THREE.Group();
+      seg.position.set(0, i === 0 ? 0.1 : 0, i === 0 ? -2.4 : -1.5);
+      seg.add(mesh(new THREE.ConeGeometry(0.46 - i * 0.07, 1.9, 6, 1).translate(0, 0.95, 0), hide, 0, 0, 0, -Math.PI / 2));
+      if (i % 2 === 0) seg.add(mesh(new THREE.ConeGeometry(0.12, 0.5, 4), brass, 0, 0.4 - i * 0.05, -0.3));
+      parent.add(seg);
+      tail.push(seg);
+      parent = seg;
+    }
+    (parent as THREE.Group).add(tri([0, 0, -1.9], [0.8, 0, -2.9], [-0.8, 0, -2.9], wingMat));
+  }
+
+  // 8 Still: a lantern orb and two slow halos.
   {
     const halos: THREE.Object3D[] = [];
     const g = add(

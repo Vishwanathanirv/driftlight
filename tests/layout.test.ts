@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GATES, beaconPos, gatePos, keeperPos, landmarkPos, LANDMARKS, sparksInCell } from "../src/layout";
 import { LORE } from "../src/story";
-import { PLACES, PLACE_COUNT, dominant, weights } from "../src/places";
+import { PLACES, PLACE_COUNT, STILL, dominant, weights } from "../src/places";
 
 describe("layout", () => {
   it("every place has lore for each landmark and a keeper", () => {
@@ -27,7 +27,7 @@ describe("layout", () => {
     }
   });
   it("gates are a smooth curl above the ground", () => {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < STILL; i++) {
       for (let k = 1; k < GATES; k++) {
         const a = gatePos(i, k - 1);
         const b = gatePos(i, k);
