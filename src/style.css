@@ -220,3 +220,28 @@ button { font: inherit; color: inherit; }
 .wanted s { text-decoration: none; opacity: 0.22; }
 .wanted i { display: block; height: 3px; margin: 8px auto 0; max-width: 160px; background: #ff2640; box-shadow: 0 0 10px #ff2640; }
 @keyframes siren { 0% { text-shadow: 0 0 3px #000, 0 0 16px #ff2640; } 50% { text-shadow: 0 0 3px #000, 0 0 16px #2a6bff; } }
+
+.agm { bottom: 54px; }
+.agm.ready { color: #9dffd8; }
+.agm.ready i { background: #9dffd8; box-shadow: 0 0 12px #9dffd8; }
+.touch { display: none; }
+@media (pointer: coarse) { .touch { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; } .touch .btn { width: 72px; height: 72px; } }
+.jshop, .jmarks, .jmedals { margin: 22px 0 8px; }
+.jshop h3, .jmarks h3, .jmedals h3 { margin: 0 0 10px; font: 700 11px / 1 var(--sans); letter-spacing: 0.4em; text-transform: uppercase; color: var(--ac); }
+.up { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 16px; align-items: center; padding: 10px 0; border-bottom: 1px solid rgba(243,236,220,0.12); }
+.up b { font: 400 16px var(--serif); }
+.up small { grid-column: 1; color: var(--soft); font: 400 12px / 1.4 var(--sans); }
+.up .lv { grid-column: 2; grid-row: 1; letter-spacing: 3px; font-size: 10px; color: var(--ac); }
+.up .btn, .up em { grid-column: 3; grid-row: 1 / span 2; padding: 8px 16px; font-size: 11px; }
+.up .btn:disabled { opacity: 0.35; cursor: default; }
+.up em { color: var(--soft); text-transform: uppercase; letter-spacing: 0.2em; font-size: 10px; }
+.jmarks { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px 18px; }
+.jmarks h3 { grid-column: 1 / -1; }
+.jmarks div { opacity: 0.4; }
+.jmarks div.got { opacity: 1; }
+.jmarks b { display: block; font: 400 14px var(--serif); }
+.jmarks small { color: var(--soft); font: 400 11px var(--sans); }
+.jmedals { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 18px; }
+.jmedals h3 { grid-column: 1 / -1; }
+.jmedals div { display: flex; justify-content: space-between; font: 400 13px var(--serif); }
+.jmedals span { color: var(--ac); font: 700 10px var(--sans); letter-spacing: 0.2em; text-transform: uppercase; }

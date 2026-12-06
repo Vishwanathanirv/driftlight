@@ -55,6 +55,11 @@ export class Hazards {
 
   private drop(h: H): void {
     this.group.remove(h.obj);
+    const keep = new Set(this.geos.values());
+    h.obj.traverse((o) => {
+      const g = (o as THREE.Mesh).geometry as THREE.BufferGeometry | undefined;
+      if (g && !keep.has(g)) g.dispose();
+    });
     for (const m of h.mats) m.dispose();
   }
 

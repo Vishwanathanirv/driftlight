@@ -40,6 +40,10 @@ Buildings, towers and crystals are solid: hit one and the run ends. Wick calls o
 
 Heat comes from smashing things and from failed jobs. Each star sends two Wardens, faster each time. Stay near one and you are caught. Outrun them, ride out a lantern's glow, or rewind.
 
+## Workshop
+
+Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quick and Deep Rewind, Gust Tank, Cool Head, Courier's Cut. You start with a first-level Aegis. Jobs pay bronze, silver or gold by how much time you leave. Fourteen marks reward things worth doing. Skimming past solid things pays a little and refills the gust. Lanterns and portals set your respawn point.
+
 ## Time
 
 R rewinds about three seconds, undoes what was hunting you and recharges in forty. It can also be spent from the game-over screen. A rising tone and a ticking clock build as a job runs out of time.

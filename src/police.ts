@@ -28,6 +28,10 @@ export class Police {
   private red = new THREE.MeshBasicMaterial({ color: 0xff2640, toneMapped: false });
   private blue = new THREE.MeshBasicMaterial({ color: 0x2a6bff, toneMapped: false });
   private away = 0;
+  private tmp = new THREE.Vector3();
+  private sep = new THREE.Vector3();
+  /** Upgrades: how fast heat drains. */
+  cool = 1;
 
   constructor(private bursts: Bursts) {}
 
@@ -92,7 +96,8 @@ export class Police {
     this.red.color.setHex(flip ? 0xff2640 : 0x2a0610);
     this.blue.color.setHex(flip ? 0x061030 : 0x2a6bff);
     const sp = 56 + this.stars * 11;
-    const tmp = new THREE.Vector3();
+    const tmp = this.tmp;
+    const sep = this.sep;
     let nearest = Infinity;
     for (const k of this.cops) {
       tmp.copy(c.pos).addScaledVector(c.fwd, c.speed * 0.3).sub(k.g.position);
@@ -102,7 +107,7 @@ export class Police {
       for (const o of this.cops) {
         if (o === k) continue;
         const dd = k.g.position.distanceTo(o.g.position);
-        if (dd < 30 && dd > 0.01) tmp.addScaledVector(k.g.position.clone().sub(o.g.position).normalize(), (30 - dd) / 30);
+        if (dd < 30 && dd > 0.01) tmp.addScaledVector(sep.subVectors(k.g.position, o.g.position).normalize(), (30 - dd) / 30);
       }
       k.v.lerp(tmp.normalize().multiplyScalar(safe ? -sp : sp), 1 - Math.exp(-dt * 2.2));
       k.g.position.addScaledVector(k.v, dt);
@@ -111,9 +116,9 @@ export class Police {
       k.g.rotation.z = Math.sin(time * 2 + k.phase) * 0.12;
     }
     // Heat: it cools when nobody is near, faster in a lantern's glow.
-    if (safe) this.heat = Math.max(0, this.heat - dt * 0.6);
-    else if (nearest > 520) this.heat = Math.max(0, this.heat - dt * 0.14);
-    else if (this.cops.length === 0) this.heat = Math.max(0, this.heat - dt * 0.14);
+    if (safe) this.heat = Math.max(0, this.heat - dt * 0.6 * this.cool);
+    else if (nearest > 520) this.heat = Math.max(0, this.heat - dt * 0.14 * this.cool);
+    else if (this.cops.length === 0) this.heat = Math.max(0, this.heat - dt * 0.14 * this.cool);
     if (this.heat < 0.05 || (calm && this.cops.length)) {
       this.away += dt;
       if (this.away > 1.5 || calm) {

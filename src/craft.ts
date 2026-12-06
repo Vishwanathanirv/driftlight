@@ -41,6 +41,7 @@ export class Craft {
   /** Set while the world edge is turning the craft back. */
   edge = 0;
   mode: Mode = "glide";
+  gustRate = 1;
 
   setMode(m: Mode): void {
     if (m === this.mode) return;
@@ -73,7 +74,7 @@ export class Craft {
       this.gust = Math.max(0, this.gust - dt * 0.22);
       this.boosting = Math.min(1, this.boosting + dt * 4);
     } else this.boosting = Math.max(0, this.boosting - dt * 2.5);
-    this.gust = Math.min(1, this.gust + dt * 0.012);
+    this.gust = Math.min(1, this.gust + dt * 0.012 * this.gustRate);
     this.speed += (target - this.speed) * (1 - Math.exp(-dt * gain));
     const gh = groundHeight(this.pos.x, this.pos.z);
     const water = gh <= SEA + 0.2;
@@ -133,7 +134,7 @@ export class Craft {
       this.gust = Math.max(0, this.gust - dt * 0.22);
       this.boosting = Math.min(1, this.boosting + dt * 4);
     } else this.boosting = Math.max(0, this.boosting - dt * 2.5);
-    this.gust = Math.min(1, this.gust + dt * 0.012);
+    this.gust = Math.min(1, this.gust + dt * 0.012 * this.gustRate);
     this.speed = clamp(this.speed + dv * dt, V_MIN, inp.boost && this.gust > 0.02 ? V_MAX + 30 : V_MAX);
     // Gusts shake the air a little in some places.
     const shake = air.gust * (Math.sin(time * 1.3 + this.pos.x * 0.01) + Math.sin(time * 2.9 + this.pos.z * 0.013)) * 0.5;

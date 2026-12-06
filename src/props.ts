@@ -169,9 +169,9 @@ export class Props {
   private w = new Array(PLACE_COUNT).fill(0);
   private col = new THREE.Color();
   /** Things you can hit: x, bottom, top, z, radius, kind (1 breakable, 2 solid), key. */
-  private cols = new Float32Array(7 * 6000);
+  private cols = new Float32Array(7 * 9000);
   private nCol = 0;
-  private keys = new Int32Array(6000);
+  private keys = new Int32Array(9000);
   private broken = new Set<number>();
   private lastR = 900;
 
@@ -192,14 +192,18 @@ export class Props {
   /** The thing a sphere at (x, y, z) is inside, if any: kind 2 is solid, kind 1 can be smashed. */
   collide(x: number, y: number, z: number, rad: number): { kind: number; key: number; x: number; z: number } | null {
     const c = this.cols;
+    let soft: { kind: number; key: number; x: number; z: number } | null = null;
     for (let i = 0; i < this.nCol; i++) {
       const o = i * 7;
       const r = c[o + 4] + rad;
       const dx = x - c[o];
       const dz = z - c[o + 3];
-      if (dx * dx + dz * dz < r * r && y + rad > c[o + 1] && y - rad < c[o + 2]) return { kind: c[o + 5], key: this.keys[i], x: c[o], z: c[o + 3] };
+      if (dx * dx + dz * dz < r * r && y + rad > c[o + 1] && y - rad < c[o + 2]) {
+        if (c[o + 5] >= 2) return { kind: 2, key: this.keys[i], x: c[o], z: c[o + 3] };
+        if (!soft) soft = { kind: 1, key: this.keys[i], x: c[o], z: c[o + 3] };
+      }
     }
-    return null;
+    return soft;
   }
 
   /** Distance to the nearest solid thing in front of a craft, or Infinity. */
@@ -227,7 +231,7 @@ export class Props {
 
   /** Rebuilds the standing things around (x, z) when the craft has moved far enough. */
   update(x: number, z: number, radius: number, force = false): void {
-    if (!force && Math.hypot(x - this.lastX, z - this.lastZ) < 56) return;
+    if (!force && Math.hypot(x - this.lastX, z - this.lastZ) < 80) return;
     this.lastX = x;
     this.lastZ = z;
     this.lastR = radius;
@@ -276,7 +280,7 @@ export class Props {
             V.set(px, base + lift - (d.water ? 0 : 0.4), pz);
             S.set(sz, ht, sz);
             M.compose(V, Q, S);
-            if (!d.water && !d.lift && this.nCol < 6000) {
+            if (!d.water && !d.lift && this.nCol < 9000) {
               const kind = ht >= 30 || sz >= 14 ? 2 : 1;
               const near = (px - x) ** 2 + (pz - z) ** 2 < 380 * 380;
               if (kind === 2 || near) {

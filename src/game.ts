@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { disposeTree } from "./dispose";
 import type { Bursts } from "./fx";
 import type { Craft } from "./craft";
 import { GATES, LANDMARKS, beaconPos, CELL, gatePos, keeperPos, landmarkPos, sparksInCell, type Spark } from "./layout";
@@ -9,7 +10,7 @@ import type { Save } from "./save";
 import { buildKeeper, buildLandmark } from "./shapes";
 import { LORE } from "./story";
 
-export const NEED = [10, 10, 10, 10, 10, 10, 0];
+export const NEED = [7, 7, 7, 7, 7, 7, 0];
 
 export interface Hooks {
   enter(i: number): void;
@@ -266,6 +267,7 @@ export class Game {
         this.keepers[i] = kg;
       } else if (d2 > 2200 * 2200 && kg) {
         this.group.remove(kg);
+        disposeTree(kg);
         this.keepers[i] = null;
         kg = null;
       }
@@ -298,6 +300,7 @@ export class Game {
           this.landmarks.set(key, g);
         } else if (d2 > 2100 * 2100 && g) {
           this.group.remove(g);
+          disposeTree(g);
           this.landmarks.delete(key);
           g = undefined;
         }

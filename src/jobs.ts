@@ -5,7 +5,7 @@ import { SEA, WORLD_R, groundHeight } from "./places";
 
 export interface JobHooks {
   start(id: string, title: string, line: string): void;
-  end(id: string, win: boolean, line: string, shine: number): void;
+  end(id: string, win: boolean, line: string, shine: number, medal: number): void;
   /** Something lethal touched the craft. */
   hit(kind: string, x: number, z: number): void;
   shake(v: number): void;
@@ -28,6 +28,8 @@ interface Job {
   fire?(c: Craft): void;
   /** 0 calm .. 1 out of time. */
   urgency?(): number;
+  /** How well it went, 0..1, read when it is won. */
+  grade?(): number;
 }
 
 const gnd = (x: number, z: number): number => Math.max(groundHeight(x, z), SEA);
@@ -111,7 +113,9 @@ export class Jobs {
     if (!j) return;
     this.cur = null;
     this.clearOwn();
-    if (!silent) this.hooks.end(j.id, r === 1, r === 1 ? j.winLine : j.loseLine, r === 1 ? j.shine : 0);
+    const g = j.grade ? j.grade() : 0.5;
+    const medal = g >= 0.5 ? 3 : g >= 0.22 ? 2 : 1;
+    if (!silent) this.hooks.end(j.id, r === 1, r === 1 ? j.winLine : j.loseLine, r === 1 ? Math.round(j.shine * (0.7 + 0.2 * medal)) : 0, r === 1 ? medal : 0);
   }
 
   private clearOwn(): void {
@@ -207,6 +211,7 @@ export class Jobs {
       shine: o.shine,
       target: () => (k < pts.length ? pts[k] : null),
       urgency: () => Math.max(0, Math.min(1, 1 - left / 18)),
+      grade: () => Math.max(0, left) / (o.time + o.bank * (o.count - 1)),
       info: () => `${label[k] ? label[k] + " · " : ""}${Math.min(k + 1, o.count)}/${o.count} · ${Math.ceil(left)} s`,
       update(dt, cr, time) {
         left -= dt;
@@ -283,6 +288,7 @@ export class Jobs {
         return b ? (b as THREE.Mesh).position : null;
       },
       urgency: () => Math.max(0, Math.min(1, 1 - left / 20)),
+      grade: () => Math.max(0, left) / 70,
       info: () => `${alive()} left · ${Math.ceil(left)} s`,
       fire(cr) {
         if (cool > 0) return;
@@ -401,6 +407,7 @@ export class Jobs {
     const self = this;
     return {
       id: "stealth",
+      grade: () => Math.max(0, left) / 95,
       urgency: () => Math.max(0, Math.min(1, 1 - left / 18)),
       title: "Heist",
       line: "Take three tomes. Stay out of the red light. One look and it is over.",
@@ -481,6 +488,7 @@ export class Jobs {
     const tmp = new THREE.Vector3();
     return {
       id: "escape",
+      grade: () => Math.min(1, (Math.hypot(mon.position.x - c.pos.x, mon.position.z - c.pos.z) - 40) / 260),
       urgency: () => Math.max(0, Math.min(1, 1 - Math.hypot(mon.position.x - c.pos.x, mon.position.z - c.pos.z) / 300)),
       title: "Run",
       line: "Something big is awake behind you. Reach the green light.",
@@ -527,6 +535,7 @@ export class Jobs {
     const self = this;
     return {
       id: "chase",
+      grade: () => Math.max(0, left) / 62,
       title: "Pursuit",
       line: "Catch the runner. Stay on its tail until it stops fighting.",
       winLine: "Caught.",

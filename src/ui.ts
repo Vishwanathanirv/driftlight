@@ -5,6 +5,9 @@ import type { Save } from "./save";
 import { CAMERAS } from "./craft";
 import { NEED } from "./game";
 import { gigText } from "./missions";
+import { UPGRADES, level, price } from "./upgrades";
+import { MARKS } from "./marks";
+import { JOB_NAMES } from "./verses";
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector(sel) as T;
 
@@ -15,6 +18,9 @@ export interface UIHandlers {
   journal(open: boolean): void;
   boost(on: boolean): void;
   choose(n: number): void;
+  buy(id: string): void;
+  rewind(): void;
+  fire(on: boolean): void;
 }
 
 export interface Marker {
@@ -64,8 +70,8 @@ export class UI {
         <div class="banner" id="banner"><b></b><span></span></div>
         <div class="tools"><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
-        <div class="wanted" id="wanted"></div><div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><i></i></div>
-        <div class="touch"><button class="btn" id="b-boost">Gust</button></div>
+        <div class="wanted" id="wanted"></div><div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><i></i></div><div class="rwm agm" id="agm"><b>Aegis</b><i></i></div>
+        <div class="touch"><button class="btn" id="b-rw">Rewind</button><button class="btn" id="b-fire">Fire</button><button class="btn" id="b-boost">Gust</button></div>
       </div>
       <div class="bars" id="bars"><i></i><i></i></div>
       <p class="caption" id="cap" aria-live="polite"></p>
@@ -115,6 +121,16 @@ export class UI {
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
     $("#b-j").addEventListener("click", () => h.journal(true));
+    $("#b-rw").addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      h.rewind();
+    });
+    const bf = $("#b-fire");
+    bf.addEventListener("pointerdown", (e) => {
+      e.stopPropagation();
+      h.fire(true);
+    });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) bf.addEventListener(ev, () => h.fire(false));
     const bb = $("#b-boost");
     bb.addEventListener("pointerdown", (e) => {
       e.stopPropagation();
@@ -152,6 +168,13 @@ export class UI {
     }
     el.className = "wanted on";
     el.innerHTML = `<b>${"★".repeat(stars)}<s>${"★".repeat(5 - stars)}</s></b><i style="width:${Math.round(bust * 100)}%"></i>`;
+  }
+
+  setAegis(k: number, lvl: number): void {
+    const el = $("#agm");
+    el.style.display = lvl > 0 ? "" : "none";
+    ($("i", el) as HTMLElement).style.width = `${Math.round(k * 90)}px`;
+    el.classList.toggle("ready", k >= 1);
   }
 
   setRewind(k: number): void {
@@ -403,7 +426,12 @@ export class UI {
       const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until six lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
       return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div><ul>${items.join("")}</ul></div>`;
     });
-    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><h2>Journal</h2><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jgrid">${cols.join("")}</div>`;
+    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><h2>Journal</h2><div class="sub">${found} found · ${save.lit.slice(0, 6).filter(Boolean).length} of 6 lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
+      const l = level(save, u.id);
+      const p = price(save, u.id);
+      return `<div class="up"><b>${u.name}</b><small>${u.text} Now ${u.note[l]}${p !== null ? ", next " + u.note[l + 1] : ""}</small><span class="lv">${"●".repeat(l)}${"○".repeat(u.cost.length - l)}</span>${p === null ? '<em>Full</em>' : `<button class="btn" data-up="${u.id}" ${save.shine < p ? "disabled" : ""}>${p} shine</button>`}</div>`;
+    }).join("")}</div><div class="jmarks"><h3>Marks · ${save.marks.length}/${MARKS.length}</h3>${MARKS.map((m) => `<div class="${save.marks.includes(m.id) ? "got" : ""}"><b>${m.name}</b><small>${m.text}</small></div>`).join("")}</div><div class="jmedals"><h3>Medals</h3>${Object.entries(JOB_NAMES).map(([id, n]) => `<div><b>${n}</b><span>${["—", "Bronze", "Silver", "Gold"][save.medals[id] ?? 0]}</span></div>`).join("")}</div><div class="jgrid">${cols.join("")}</div>`;
+    this.journalEl.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => this.h.buy((b as HTMLElement).dataset.up as string)));
     $("#jc").addEventListener("click", () => this.h.journal(false));
     this.journalEl.classList.add("on");
   }

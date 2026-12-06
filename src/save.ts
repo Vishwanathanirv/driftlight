@@ -33,6 +33,12 @@ export interface Save {
   sigils: string[];
   /** Interruptions survived, by kind. */
   stats: Record<string, number>;
+  /** Upgrade levels bought with shine. */
+  up: Record<string, number>;
+  /** Marks earned. */
+  marks: string[];
+  /** Best medal per job: 1 bronze, 2 silver, 3 gold. */
+  medals: Record<string, number>;
 }
 
 export interface Gig {
@@ -48,7 +54,7 @@ export interface Gig {
 const KEY = "driftlight.v1";
 const bools = (n: number): boolean[] => new Array(n).fill(false);
 
-export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "auto", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {} });
+export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "auto", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {}, up: { aegis: 1 }, marks: [], medals: {} });
 
 const arr = <T>(v: unknown, n: number, ok: (x: unknown) => x is T, def: T): T[] => {
   const a = Array.isArray(v) ? v : [];
@@ -82,7 +88,10 @@ export function clean(raw: unknown): Save {
     gigs: Array.isArray(r.gigs) ? r.gigs.filter((g): g is Gig => !!g && typeof g.kind === "string" && isN(g.t) && isN(g.n) && isN(g.r)).slice(0, 4).map((g) => ({ kind: g.kind.slice(0, 12), t: g.t, n: g.n, r: g.r })) : [],
     done: isN(r.done) ? Math.floor(r.done) : 0,
     sigils: Array.isArray(r.sigils) ? [...new Set(r.sigils.filter((s): s is string => typeof s === "string" && s.length < 12))].slice(0, 12) : [],
-    stats: r.stats && typeof r.stats === "object" ? Object.fromEntries(Object.entries(r.stats).filter(([k, v]) => k.length < 14 && isN(v)).slice(0, 20)) : {},
+    stats: r.stats && typeof r.stats === "object" ? Object.fromEntries(Object.entries(r.stats).filter(([k, v]) => k.length < 14 && isN(v)).slice(0, 40)) : {},
+    up: r.up && typeof r.up === "object" ? Object.fromEntries(Object.entries(r.up).filter(([k, v]) => k.length < 12 && typeof v === "number" && v >= 0 && v <= 5)) : { ...f.up },
+    marks: Array.isArray(r.marks) ? [...new Set(r.marks.filter((x): x is string => typeof x === "string" && x.length < 16))].slice(0, 40) : [],
+    medals: r.medals && typeof r.medals === "object" ? Object.fromEntries(Object.entries(r.medals).filter(([k, v]) => k.length < 12 && typeof v === "number" && v >= 1 && v <= 3)) : {},
   };
 }
 
