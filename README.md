@@ -60,6 +60,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## Settings
+
+The journal's Settings tab: volume, Smooth mode (a lighter picture; on by default for phones), Reduce motion, Large text, Assist mode (Guardians take double damage, the Aegis recharges twice as fast) and Vibration. They are kept on the device.
+
 ## Guardians, coins and the shop
 
 When a world's sparks, gates and keeper are done, a Guardian wakes at its lantern. It circles, throws mines, and gets faster as it weakens. Shoot it down with pulses (F) to light the lantern and win 30 shine. Coin trails hang in the sky in every world; fly through them to collect shine. Spend it in the journal Shop: workshop upgrades, supplies (Hull Patch, Gust Flask) and six liveries for your wings and scarf.

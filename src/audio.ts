@@ -12,6 +12,8 @@ export class Sound {
   private shepPh = 0;
   private clockT = 0;
   enabled = true;
+  /** Player volume, 0..1. */
+  vol = 0.8;
   /** Dev and testing: peak and rms of what is being played. */
   meter: AnalyserNode | null = null;
   level(): { peak: number; rms: number; state: string } {
@@ -35,7 +37,7 @@ export class Sound {
     const ctx = new AudioContext();
     this.ctx = ctx;
     this.master = ctx.createGain();
-    this.master.gain.value = this.enabled ? 0.8 : 0;
+    this.master.gain.value = this.enabled ? this.vol : 0;
     const comp = ctx.createDynamicsCompressor();
     // A gentle top-end roll-off keeps every voice soft.
     const soft = ctx.createBiquadFilter();
@@ -86,9 +88,14 @@ export class Sound {
     else if (this.enabled) void this.ctx.resume();
   }
 
+  setVolume(v: number): void {
+    this.vol = Math.min(1, Math.max(0, v));
+    if (this.ctx && this.enabled) this.master.gain.setTargetAtTime(this.vol, this.ctx.currentTime, 0.08);
+  }
+
   setEnabled(on: boolean): void {
     this.enabled = on;
-    if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.1);
+    if (this.ctx) this.master.gain.setTargetAtTime(on ? this.vol : 0, this.ctx.currentTime, 0.1);
   }
 
   /** Called every frame: the score follows the world you are in and how hot things are. */

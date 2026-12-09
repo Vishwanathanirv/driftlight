@@ -356,3 +356,9 @@ button { font: inherit; color: inherit; }
 .coins::before { content: ""; position: absolute; left: 9px; top: 50%; width: 14px; height: 14px; margin-top: -7px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #fff2a8, #ffb400 70%); box-shadow: 0 0 8px rgba(255, 180, 0, 0.8); }
 .jshop h3 { margin: 18px 0 6px; font: 800 11px / 1 var(--sans); letter-spacing: 0.3em; text-transform: uppercase; color: var(--soft); }
 .sw { display: inline-block; width: 12px; height: 12px; margin-right: 8px; border-radius: 50%; vertical-align: -1px; }
+
+/* Settings, large text */
+.rng { width: min(260px, 40vw); accent-color: #6fb4ff; }
+.jshop .up button[aria-pressed="true"] { background: #6fb4ff; color: #07101c; border-color: #6fb4ff; }
+body.big .place, body.big .coins, body.big .boss, body.big .draft, body.big .quests, body.big .obj { zoom: 1.25; }
+body.big .journal { zoom: 1.15; }

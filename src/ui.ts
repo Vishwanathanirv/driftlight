@@ -11,6 +11,7 @@ import { JOB_NAMES, VERSES } from "./verses";
 import { CONTROLS, DANGERS } from "./cause";
 import { CONTRACTS } from "./contracts";
 import { SHOP, type ShopItem } from "./shop";
+import type { Opts } from "./opts";
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector(sel) as T;
 
@@ -25,6 +26,7 @@ export interface UIHandlers {
   choose(n: number): void;
   buy(id: string): void;
   shop(id: string): void;
+  opt(key: string, value: number | boolean): void;
   rewind(): void;
   fire(on: boolean): void;
   walk(): void;
@@ -501,6 +503,9 @@ export class UI {
     this.coinsEl.textContent = n.toLocaleString("en");
   }
 
+  /** Player options, shown in the Settings tab. Set by the game. */
+  opts: Opts | null = null;
+
   private jTab = 0;
   private jLast: { save: Save; here: number } | null = null;
 
@@ -514,7 +519,7 @@ export class UI {
     const sealed = (i: number): boolean => i === PLACE_COUNT - 1 && !save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);
     const lit = save.lit.slice(0, STILL).filter(Boolean).length;
     const found = save.found.length;
-    const tabs = ["Worlds", "Mission", "Shop", "Codex", "Guide"];
+    const tabs = ["Worlds", "Mission", "Shop", "Codex", "Guide", "Settings"];
     const rank = Math.min(9, Math.floor((lit * 2 + save.done / 3 + save.marks.length / 4) / 2));
     const ranks = ["Drifter", "Courier", "Runner", "Seamrunner", "Stitcher", "Warden-proof", "Anchor", "Lightbearer", "Keystone", "Mythic"];
     let body = "";
@@ -547,6 +552,10 @@ export class UI {
       }).join("")}</div>`;
     } else if (this.jTab === 99) {
       body = `<div class="jmk">${MARKS.map((m) => (save.marks.includes(m.id) ? `<div class="got"><b>${m.name}</b><small>${m.text}</small></div>` : `<div><b>?</b><small>Not earned</small></div>`)).join("")}</div><div class="jmedals">${Object.entries(JOB_NAMES).map(([id, n]) => `<div><b>${n}</b><span>${["—", "Bronze", "Silver", "Gold"][save.medals[id] ?? 0]}</span></div>`).join("")}</div>`;
+    } else if (this.jTab === 5 && this.opts) {
+      const o = this.opts;
+      const tog = (k: string, name: string, text: string, on: boolean): string => `<div class="up"><b>${name}</b><small>${text}</small><button class="btn" data-toggle="${k}" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>`;
+      body = `<div class="jshop"><div class="up"><b>Volume</b><small>Music and effects together.</small><input class="rng" type="range" min="0" max="100" value="${Math.round(o.vol * 100)}" data-range="vol" aria-label="Volume"></div>${tog("low", "Smooth mode", "A lighter picture for phones and older devices: lower resolution, softer edges.", o.low)}${tog("reduce", "Reduce motion", "No camera shake or zoom push, gentler crossings.", o.reduce)}${tog("big", "Large text", "Bigger heads-up display and menus.", o.big)}${tog("assist", "Assist mode", "Guardians take double damage and the Aegis recharges twice as fast.", o.assist)}${tog("haptics", "Vibration", "A small buzz for coins, hits and Guardians on phones.", o.haptics)}</div>`;
     } else {
       body = `<div class="jshop jguide">${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div>`;
     }
@@ -567,6 +576,14 @@ export class UI {
       this.openJournal(save, true, here);
     }));
     this.journalEl.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => this.h.travelTo(Number((b as HTMLElement).dataset.go))));
+    this.journalEl.querySelectorAll("[data-toggle]").forEach((b) => b.addEventListener("click", () => {
+      const k = (b as HTMLElement).dataset.toggle as string;
+      const on = b.getAttribute("aria-pressed") !== "true";
+      this.h.opt(k, on);
+      b.setAttribute("aria-pressed", String(on));
+      b.textContent = on ? "On" : "Off";
+    }));
+    this.journalEl.querySelectorAll("[data-range]").forEach((b) => b.addEventListener("input", () => this.h.opt((b as HTMLElement).dataset.range as string, Number((b as HTMLInputElement).value) / 100)));
     this.journalEl.querySelectorAll("[data-shop]").forEach((b) => b.addEventListener("click", () => this.h.shop((b as HTMLElement).dataset.shop as string)));
     this.journalEl.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => this.h.buy((b as HTMLElement).dataset.up as string)));
     $("#jc").addEventListener("click", () => this.h.journal(false));

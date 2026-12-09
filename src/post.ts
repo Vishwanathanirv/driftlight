@@ -144,9 +144,9 @@ export class Post {
   private blur: THREE.ShaderMaterial;
   private compose: THREE.ShaderMaterial;
 
-  constructor(private renderer: THREE.WebGLRenderer) {
+  constructor(private renderer: THREE.WebGLRenderer, samples = 4) {
     const mk = (type = THREE.HalfFloatType) => new THREE.WebGLRenderTarget(4, 4, { type, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
-    this.scene = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: 4 });
+    this.scene = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples });
     this.scene.depthTexture = new THREE.DepthTexture(4, 4);
     this.bloomA = mk();
     this.bloomB = mk();

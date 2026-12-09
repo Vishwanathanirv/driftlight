@@ -28,6 +28,7 @@ import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
 import { Sound } from "./audio";
 import { Boons } from "./boons";
+import { loadOpts, saveOpts } from "./opts";
 import { Guardian } from "./guardian";
 import { Coins } from "./coins";
 import { liveryColor, transact } from "./shop";
@@ -56,7 +57,8 @@ rig.reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-m
 const body = buildForms(new THREE.Color(PLACES[0].accent));
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
 scene.add(body.group, body.scarf, shadow);
-const post = new Post(renderer);
+const opts = loadOpts();
+const post = new Post(renderer, opts.low ? 2 : 4);
 const hazards = new Hazards(bursts);
 const police = new Police(bursts);
 let smashCd = 0;
@@ -138,6 +140,7 @@ function defeatGuardian(): void {
   hazards.clear();
   ui.setBoss(null, 0);
   ui.toast("Guardian down · +30 shine", 3000);
+  buzz([30, 40, 70]);
   sound.hit("win");
   flashV = 0.5;
   rig.shake = Math.max(rig.shake, 0.6);
@@ -169,6 +172,7 @@ function updateCoins(dt: number): void {
   if (r.got > 0) {
     save.shine += r.got * (1 + boons.shineBonus());
     sound.spark(dominant(w), r.chain);
+    buzz(8);
   }
   ui.setCoins(save.shine);
 }
@@ -279,7 +283,7 @@ let scale = 1;
 let W = 1;
 let H = 1;
 function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2) * scale;
+  const dpr = Math.min(window.devicePixelRatio || 1, opts.low ? 1.25 : 2) * scale;
   W = Math.max(2, Math.floor(window.innerWidth * dpr));
   H = Math.max(2, Math.floor(window.innerHeight * dpr));
   renderer.setPixelRatio(1);
@@ -336,6 +340,14 @@ const ui = new UI(
       }
       ui.openJournal(save, true, dominant(weights(craft.pos.x, craft.pos.z, w)));
     },
+    opt: (key, value) => {
+      const o = opts as unknown as Record<string, number | boolean>;
+      if (!(key in o)) return;
+      o[key] = value;
+      saveOpts(opts);
+      applyOpts();
+      if (key === "low") resize();
+    },
     buy: (id) => {
       if (buy(save, id)) {
         sound.hit("win");
@@ -355,6 +367,22 @@ const ui = new UI(
   },
   save,
 );
+function applyOpts(): void {
+  sound.setVolume(opts.vol);
+  rig.reduced = opts.reduce;
+  document.body.classList.toggle("big", opts.big);
+  ui.opts = opts;
+}
+/** A short buzz on phones: coins, hits, Guardians. */
+function buzz(ms: number | number[]): void {
+  if (!opts.haptics || opts.reduce || typeof navigator.vibrate !== "function") return;
+  try {
+    navigator.vibrate(ms);
+  } catch {
+    /* not allowed */
+  }
+}
+applyOpts();
 ui.setSound(save.sound);
 if (pendingSeed !== null) window.setTimeout(() => ui.toast("A shared journey is ready · choose New Journey", 5200), 900);
 
@@ -830,7 +858,9 @@ function breathe(): void {
   if (guardian.inSights(craft)) {
     bursts.burst(guardian.pos.x, guardian.pos.y, guardian.pos.z, 14, 26, new THREE.Color(0xffd08a));
     sound.crack();
-    if (guardian.hit()) defeatGuardian();
+    buzz(18);
+    const down = guardian.hit() || (opts.assist && guardian.active && guardian.hit());
+    if (down) defeatGuardian();
     else ui.toast("Hit", 500);
   }
   const n = hazards.shoot(craft);
@@ -843,6 +873,7 @@ function breathe(): void {
 }
 function hurt(kind: string, fx = 0, fz = 0): void {
   if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
+  buzz(45);
   if (level(save, "aegis") > 0 && aegis >= 1) {
     aegis = 0;
     combo = Math.floor(combo / 2);
@@ -1440,7 +1471,7 @@ function frameBody(now: number): void {
     comboT -= dt;
     if (comboT <= 0) combo = 0;
     rewindCharge = Math.min(1, rewindCharge + dt / rewindRecharge(level(save, "rewind")));
-    if (level(save, "aegis") > 0) aegis = Math.min(1, aegis + dt / (aegisRecharge(level(save, "aegis")) * boons.aegisMul()));
+    if (level(save, "aegis") > 0) aegis = Math.min(1, aegis + dt / (aegisRecharge(level(save, "aegis")) * boons.aegisMul() * (opts.assist ? 0.5 : 1)));
     if (playing) {
       game.update(dt, craft, time, hooks, fps);
       const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30 || !!jobs.active || police.stars >= 2, lit: save.lit, pulse: sound.pulse };
