@@ -60,6 +60,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## Easy to survive
+
+The first crash is always a close call: nothing ends a journey in its first 45 seconds, and after that you get one free hit every 25 seconds, before the Aegis and your hull count. A journey starts with eight seconds of safe flight. On phones, Assist mode starts on and the touch buttons are see-through.
+
 ## Settings
 
 The journal's Settings tab: volume, Smooth mode (a lighter picture; on by default for phones), Reduce motion, Large text, Assist mode (Guardians take double damage, the Aegis recharges twice as fast) and Vibration. They are kept on the device.

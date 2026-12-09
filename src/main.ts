@@ -33,7 +33,7 @@ import { Guardian } from "./guardian";
 import { Coins } from "./coins";
 import { liveryColor, transact } from "./shop";
 import { EchoRecorder, decodeEcho, echoAt, encodeEcho, type EchoPose } from "./echo";
-import { CHAPTERS, ENDING, HINTS, LORE, PROLOGUE, CHEERS } from "./story";
+import { CHAPTERS, ENDING, HINTS, LORE, CHEERS } from "./story";
 import { GATES, SECRET, beaconPos, keeperPos } from "./layout";
 import { fresh, load, store, type Save } from "./save";
 import { angDiff, clamp } from "./math";
@@ -231,6 +231,8 @@ function share(): void {
 let anchor: { x: number; y: number; z: number; yaw: number } | null = null;
 let anchorT = 0;
 let missCd = 0;
+/** One free hit every so often: the first crash is a close call, never the end. */
+let mercyT = 0;
 function applyUpgrades(): void {
   craft.gustRate = gustRate(level(save, "gust")) * boons.gustMul();
   police.cool = coolRate(level(save, "cool")) * boons.coolMul();
@@ -874,6 +876,18 @@ function breathe(): void {
 function hurt(kind: string, fx = 0, fz = 0): void {
   if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
   buzz(45);
+  if (mercyT <= 0 || sinceBegin < 45) {
+    // A close call: a free hit every 25 seconds, and nothing ends the run in the first 45.
+    mercyT = 25;
+    invulnT = 1.8;
+    combo = Math.floor(combo / 2);
+    craft.speed = Math.max(34, craft.speed * 0.8);
+    rig.shake = Math.max(rig.shake, 0.5);
+    sound.hit("warn");
+    flashV = Math.max(flashV, 0.4);
+    ui.toast("Close call", 1100);
+    return;
+  }
   if (level(save, "aegis") > 0 && aegis >= 1) {
     aegis = 0;
     combo = Math.floor(combo / 2);
@@ -1240,10 +1254,11 @@ function begin(cont: boolean, daily = false): void {
   ui.hideTitle();
   playing = true;
   sinceBegin = 0;
+  invulnT = Math.max(invulnT, 8);
+  mercyT = 0;
   env.glow = game.litCount() / STILL;
   if (!save.intro) {
     save.intro = true;
-    ui.say(PROLOGUE.map((t) => ({ text: t })));
     hintStage = 0;
   } else hintStage = 9;
   store(save);
@@ -1489,6 +1504,7 @@ function frameBody(now: number): void {
         alertT = 3.5;
       }
       smashCd = Math.max(0, smashCd - dt);
+      mercyT = Math.max(0, mercyT - dt);
       if (invulnT <= 0 && !dead) {
         const hit = props.collide(craft.pos.x, craft.pos.y, craft.pos.z, 3.4);
         if (hit && hit.kind === 2) hurt("wall", hit.x, hit.z);

@@ -362,3 +362,7 @@ button { font: inherit; color: inherit; }
 .jshop .up button[aria-pressed="true"] { background: #6fb4ff; color: #07101c; border-color: #6fb4ff; }
 body.big .place, body.big .coins, body.big .boss, body.big .draft, body.big .quests, body.big .obj { zoom: 1.25; }
 body.big .journal { zoom: 1.15; }
+
+/* Touch controls: see-through, so the world stays in view. */
+.touch .btn { background: rgba(255, 255, 255, 0.07) !important; border: 1.5px solid rgba(255, 255, 255, 0.42) !important; color: rgba(255, 255, 255, 0.9); backdrop-filter: none !important; opacity: 0.62; box-shadow: none !important; -webkit-tap-highlight-color: transparent; }
+.touch .btn:active { opacity: 1; background: rgba(255, 255, 255, 0.2) !important; }

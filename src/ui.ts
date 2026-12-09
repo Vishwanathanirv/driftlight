@@ -130,11 +130,6 @@ export class UI {
     };
     mk(started ? "Continue" : "Begin", true);
     if (started) mk("New journey", false);
-    const db = document.createElement("button");
-    db.className = "btn";
-    db.textContent = "Daily";
-    db.addEventListener("click", () => h.begin(true, true));
-    tb.append(db);
     $("#tsmall").innerHTML = "A D or arrows steer · W S climb and dive · Space gust · C camera · L art style · J journal · R rewind";
     for (let i = 0; i < STILL; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
@@ -570,7 +565,7 @@ export class UI {
       };
       body += `<div class="jshop"><h3>Supplies</h3>${SHOP.filter((x) => x.kind === "supply").map(row).join("")}<h3>Liveries</h3>${SHOP.filter((x) => x.kind === "livery").map(row).join("")}</div>`;
     }
-    this.journalEl.innerHTML = `<div class="jhead"><div><h2>Multiverse</h2><div class="sub">${ranks[rank]} · ${lit}/${STILL} anchors · ${found} found · ${Math.round(save.time / 60)} min airborne · ${save.done} jobs · code ${save.seed.toString(36)}</div></div><div class="jbtn"><button class="btn jshare" id="jsh">Share</button><button class="btn jclose" id="jc">Close</button></div></div><nav class="jtabs">${tabs.map((t, n) => `<button class="jt${n === this.jTab ? " on" : ""}" data-tab="${n}">${t}</button>`).join("")}</nav><div class="jbody">${body}</div>`;
+    this.journalEl.innerHTML = `<div class="jhead"><div><h2>Multiverse</h2><div class="sub">${ranks[rank]} · ${lit}/${STILL} anchors · ${found} found · ${Math.round(save.time / 60)} min airborne · ${save.done} jobs · code ${save.seed.toString(36)}</div></div><div class="jbtn"><button class="btn jclose" id="jc">Close</button></div></div><nav class="jtabs">${tabs.map((t, n) => `<button class="jt${n === this.jTab ? " on" : ""}" data-tab="${n}">${t}</button>`).join("")}</nav><div class="jbody">${body}</div>`;
     this.journalEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       this.jTab = Number((b as HTMLElement).dataset.tab);
       this.openJournal(save, true, here);
@@ -587,7 +582,6 @@ export class UI {
     this.journalEl.querySelectorAll("[data-shop]").forEach((b) => b.addEventListener("click", () => this.h.shop((b as HTMLElement).dataset.shop as string)));
     this.journalEl.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => this.h.buy((b as HTMLElement).dataset.up as string)));
     $("#jc").addEventListener("click", () => this.h.journal(false));
-    $("#jsh").addEventListener("click", () => this.h.share());
     this.journalEl.classList.add("on");
   }
 

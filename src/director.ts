@@ -23,7 +23,6 @@ export const LENSES: Lens[] = [
   { id: "wash", name: "Wash", mix: 0.8, set: { boil: 0.6, levels: 9, sat: 0.9, grain: 0.05, outline: 0.3 }, tint: [1.04, 1.02, 0.98] },
   { id: "pixel", name: "Pixel", mix: 0.9, set: { pixel: 3, levels: 7, sat: 1.2, outline: 0, hatch: 0 } },
   { id: "halftone", name: "Print", mix: 0.8, set: { hatch: 0.9, levels: 4, sat: 1.1, outline: 0.7, grain: 0.04 } },
-  { id: "imax", name: "Large Format", mix: 0.55, set: { bloom: 0.38, contrast: 1.1, grain: 0.05, vignette: 0.22, sat: 1.05 } },
   { id: "sumi", name: "Sumi", mix: 0.8, set: { sat: 0.3, contrast: 1.15, hatch: 0.5, outline: 0.8, levels: 5, grain: 0.05 }, tint: [1.02, 1, 0.97] },
   { id: "vapor", name: "Vapor", mix: 0.7, set: { bloom: 0.7, sat: 1.4, scan: 0.2, chroma: 0.25, contrast: 1.05 }, tint: [1.15, 0.88, 1.12] },
   { id: "stylepbr", name: "Stylized PBR", mix: 0.8, set: { levels: 7, outline: 0.75, bloom: 0.55, contrast: 1.12, sat: 1.25, vignette: 0.2, grain: 0, hatch: 0 }, tint: [1.02, 1, 0.98] },

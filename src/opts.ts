@@ -12,7 +12,7 @@ const KEY = "driftlight.opts";
 const coarse = (): boolean => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const calm = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const defaults = (): Opts => ({ vol: 0.8, reduce: calm(), big: false, low: coarse(), assist: false, haptics: true });
+export const defaults = (): Opts => ({ vol: 0.8, reduce: calm(), big: false, low: coarse(), assist: coarse(), haptics: true });
 
 export function loadOpts(): Opts {
   const d = defaults();
