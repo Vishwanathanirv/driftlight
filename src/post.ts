@@ -32,7 +32,7 @@ const COMPOSE = /* glsl */ `
 precision highp float;
 uniform sampler2D tScene; uniform sampler2D tDepth; uniform sampler2D tBloom;
 uniform vec2 uRes; uniform float uTime; uniform float uNear; uniform float uFar;
-uniform float uPixel, uLevels, uOutline, uHatch, uChroma, uBloom, uGrain, uGlitch, uScan, uBoil, uSat, uContrast, uVignette, uFlash, uFade, uSwirl, uWashK;
+uniform float uPixel, uLevels, uOutline, uHatch, uChroma, uBloom, uGrain, uGlitch, uScan, uBoil, uSat, uContrast, uVignette, uFlash, uFade, uSwirl, uWashK, uHue;
 uniform vec3 uTint; uniform vec3 uWash;
 varying vec2 vUv;
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
@@ -107,6 +107,7 @@ void main(){
   col += (hash(gl_FragCoord.xy + uTime*61.0) - 0.5) * uGrain;
   col += uFlash;
   col = mix(col, uWash, uWashK);
+  { float hc = cos(uHue), hs = sin(uHue); vec3 k = vec3(0.57735); col = col * hc + cross(k, col) * hs + k * dot(k, col) * (1.0 - hc); }
   col *= uFade;
   col = pow(max(col, 0.0), vec3(1.0/2.2));
   gl_FragColor = vec4(col, 1.0);
@@ -116,6 +117,7 @@ export interface Fx {
   flash: number;
   fade: number;
   swirl?: number;
+  hue?: number;
   wash?: THREE.Color;
   washK?: number;
 }
@@ -149,7 +151,7 @@ export class Post {
       tScene: { value: null }, tDepth: { value: null }, tBloom: { value: null },
       uRes: { value: new THREE.Vector2(1, 1) }, uTime: u(0), uNear: u(0.5), uFar: u(6000),
       uPixel: u(1), uLevels: u(0), uOutline: u(0), uHatch: u(0), uChroma: u(0), uBloom: u(0.3), uGrain: u(0.03), uGlitch: u(0), uScan: u(0), uBoil: u(0),
-      uSat: u(1), uContrast: u(1), uVignette: u(0.25), uFlash: u(0), uFade: u(1), uSwirl: u(0), uWashK: u(0), uWash: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) },
+      uSat: u(1), uContrast: u(1), uVignette: u(0.25), uFlash: u(0), uFade: u(1), uSwirl: u(0), uHue: u(0), uWashK: u(0), uWash: { value: new THREE.Vector3(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) },
     });
     this.quad = new THREE.Mesh(geo, this.compose);
     this.quad.frustumCulled = false;
@@ -208,6 +210,7 @@ export class Post {
     u.uFlash.value = fx.flash;
     u.uFade.value = fx.fade;
     u.uSwirl.value = fx.swirl ?? 0;
+    u.uHue.value = fx.hue ?? 0;
     u.uWashK.value = fx.washK ?? 0;
     if (fx.wash) (u.uWash.value as THREE.Vector3).set(fx.wash.r, fx.wash.g, fx.wash.b);
     (u.uTint.value as THREE.Vector3).set(s.tint[0], s.tint[1], s.tint[2]);

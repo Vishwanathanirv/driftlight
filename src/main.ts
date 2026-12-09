@@ -1445,7 +1445,7 @@ function frameBody(now: number): void {
   coach(dt);
   if (ending) updateEnding(dt);
   flashV = Math.max(0, flashV - dt * 1.4);
-  post.render(scene, rig.cam, time, env.style, { flash: flashV, fade: fadeV, swirl: warp.swirl, wash: warp.wash, washK: warp.washK });
+  post.render(scene, rig.cam, time, env.style, { flash: flashV, fade: fadeV, swirl: warp.swirl, hue: ((((save.seed >>> 3) % 1000) / 1000) - 0.5) * 1.6, wash: warp.wash, washK: warp.washK });
 }
 
 const tmpColor = new THREE.Color();
