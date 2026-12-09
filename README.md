@@ -48,6 +48,10 @@ Buildings, towers and crystals are solid, and only where their mesh actually is:
 
 Three glowing rings stand in every world. Fly through one and it becomes your checkpoint: a hit that ends the flight restarts you there. The objective line and the compass point to the next one.
 
+## Compass
+
+The compass shows one word, the Destination, and every other marker (job, waystone, keeper, portal, lantern) as a small dot in the bar. Discovery cards sit clear of the side buttons, and buttons carry a dark disc so they hold on pale skies. Rewind shows its key, and both Rewind and Aegis glow when full.
+
 ## Pacing
 
 About every 65 seconds the last 20 are an open glide: no new hazards, only the world. Then the tension returns.
