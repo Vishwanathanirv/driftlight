@@ -37,7 +37,12 @@ export class Sound {
     this.master = ctx.createGain();
     this.master.gain.value = this.enabled ? 0.8 : 0;
     const comp = ctx.createDynamicsCompressor();
-    this.master.connect(comp).connect(ctx.destination);
+    // A gentle top-end roll-off keeps every voice soft.
+    const soft = ctx.createBiquadFilter();
+    soft.type = "lowpass";
+    soft.frequency.value = 9500;
+    soft.Q.value = 0.5;
+    this.master.connect(soft).connect(comp).connect(ctx.destination);
     this.meter = ctx.createAnalyser();
     this.meter.fftSize = 2048;
     comp.connect(this.meter);
@@ -95,7 +100,7 @@ export class Sound {
       this.clockT -= dt;
       if (this.clockT <= 0) {
         this.clockT = 0.95 - 0.62 * urgency;
-        this.pluck(1900 + urgency * 700, 0.05 + urgency * 0.05, "square", 0.035);
+        this.pluck(1500 + urgency * 500, 0.04 + urgency * 0.04, "triangle", 0.04);
         this.pluck(110, 0.07, "sine", 0.12);
       }
     }

@@ -27,7 +27,7 @@ import { Props, clock } from "./props";
 import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
 import { Sound } from "./audio";
-import { ENDING, HINTS, LORE, PROLOGUE, CHEERS } from "./story";
+import { CHAPTERS, ENDING, HINTS, LORE, PROLOGUE, CHEERS } from "./story";
 import { GATES, beaconPos, keeperPos } from "./layout";
 import { fresh, load, store, type Save } from "./save";
 import { angDiff, clamp } from "./math";
@@ -370,7 +370,7 @@ const hooks: Hooks = {
     const b = beaconPos(i);
     focusOn(new THREE.Vector3(b.x, b.y + 80, b.z), 4.2);
     rig.shake = 0.5;
-    ui.say([{ text: `The lantern of ${names(i)} burns again.` }, ...(game.litCount() === STILL ? [{ text: "All eight burn. The Still Point is open." }] : [])]);
+    ui.say([{ text: `The lantern of ${names(i)} burns again. ${CHAPTERS[i].held}` }, ...(game.litCount() === STILL ? [{ text: "All eight burn. The Still Point is open." }] : [])]);
     store(save);
   },
   ending() {
@@ -1464,10 +1464,11 @@ function objective(pi: number): string {
     const n = save.contracts[pi] ?? 0;
     return n < PER_WORLD ? `Contract ${n + 1} of ${PER_WORLD} · ${CONTRACTS[pi][n].title}` : "Contracts done. Try a portal";
   }
-  if (save.got[pi] < NEED[pi]) return `Gather sparks · ${NEED[pi] - save.got[pi]} to go`;
-  if (!save.gates[pi]) return "Fly the lit rings";
-  if (!save.keeper[pi]) return "Find the keeper";
-  return "Fly to the lantern";
+  const ch = CHAPTERS[pi];
+  if (save.got[pi] < NEED[pi]) return `${ch.act} · ${ch.wrong}: ${NEED[pi] - save.got[pi]} to go`;
+  if (!save.gates[pi]) return `${ch.act} · Fly the lit rings to carry the thread`;
+  if (!save.keeper[pi]) return `${ch.act} · The Keeper knows where the seam starts`;
+  return `${ch.act} · Fly to the lantern and stitch it`;
 }
 
 const taught = new Set<string>(

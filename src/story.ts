@@ -262,3 +262,22 @@ export const ARRIVALS: string[] = [
   "Universe eight. A dragon's spine, and the fire still means it.",
   "The Still Point. Where every seam meets. Pull the thread.",
 ];
+
+/** The campaign: eight seams to stitch, then the Still Point. Each world has an act title, what is wrong, and what it feels like when it holds. */
+export interface Chapter {
+  act: string;
+  wrong: string;
+  held: string;
+}
+
+export const CHAPTERS: Chapter[] = [
+  { act: "Act I · The Crease", wrong: "The first seam is splitting. Fill it with sparks", held: "The crease closes. Somewhere, a page turns." },
+  { act: "Act II · The Hum", wrong: "The marsh has gone quiet in the wrong places", held: "The hum comes back, a little off key, which is how you know it is real." },
+  { act: "Act III · The Echo", wrong: "The orchard hears two of everything", held: "One echo, finally. It sounds relieved." },
+  { act: "Act IV · The Margin", wrong: "The shelves are shedding their stories", held: "The last book finds its page and shuts, content." },
+  { act: "Act V · The Missed Beat", wrong: "The clocks disagree about now", held: "Every gear lands on the same tick. For one second, it is the same hour everywhere." },
+  { act: "Act VI · The Static", wrong: "The signs flicker between three versions of the city", held: "The rain agrees with itself. The signs go home." },
+  { act: "Act VII · The Drop", wrong: "Gravity is leaking out of the sky", held: "The wells settle. Up is up again, mostly." },
+  { act: "Act VIII · The Ember", wrong: "The spine is cooling from the inside", held: "The fire remembers its name." },
+  { act: "Final Act · The Still Point", wrong: "Every thread meets here", held: "Nothing left to stitch. Fly anyway." },
+];
