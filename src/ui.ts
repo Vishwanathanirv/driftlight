@@ -334,6 +334,17 @@ export class UI {
       el.remove();
       this.markers.delete(k);
     }
+    // A dot that would sit under the label steps aside, so the word never has a mark through it.
+    const topEl = top ? this.markers.get(top.label) : undefined;
+    if (topEl) {
+      const w = this.compass.clientWidth || 1;
+      const tx = (parseFloat(topEl.style.left) / 100) * w;
+      const half = topEl.offsetWidth / 2 + 8;
+      for (const el of this.markers.values()) {
+        if (el === topEl) continue;
+        el.style.visibility = Math.abs((parseFloat(el.style.left) / 100) * w - tx) < half ? "hidden" : "";
+      }
+    }
   }
 
   setCamLabel(mode: string): void {
