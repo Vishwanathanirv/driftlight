@@ -57,3 +57,19 @@ describe("flight model", () => {
     expect(Math.abs(c.roll)).toBeLessThan(0.1);
   });
 });
+
+import { groundHeight, PLACES } from "../src/places";
+describe("terrain clearance", () => {
+  it("never touches the ground, even diving into a ridge in every world", () => {
+    for (const p of PLACES) {
+      const c = new Craft();
+      c.reset(p.x, groundHeight(p.x, p.z) + 120, p.z, 0.7);
+      let min = Infinity;
+      for (let i = 0; i < 60 * 40; i++) {
+        c.update(1 / 60, { steer: Math.sin(i / 200) * 0.6, pitch: -0.8, boost: false, slow: false }, air, 0, i / 60);
+        min = Math.min(min, c.pos.y - Math.max(groundHeight(c.pos.x, c.pos.z), 0));
+      }
+      expect(min).toBeGreaterThan(5);
+    }
+  });
+});

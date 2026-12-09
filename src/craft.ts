@@ -180,16 +180,25 @@ export class Craft {
     if (this.pos.y > 900) this.pos.y = 900;
     // Ground: it can be brushed, never broken. Water is skimmed freely.
     const gh = groundHeight(this.pos.x, this.pos.z);
-    const floor = Math.max(gh, SEA) + 3.2;
+    // Clearance: the highest ground under the craft, just ahead of it and under its wings, plus a margin. Rock never reaches you.
+    const reachAhead = Math.max(14, this.speed * 0.35);
+    const sx = Math.sin(this.yaw);
+    const sz = Math.cos(this.yaw);
+    let hi = gh;
+    for (const [along, side] of [[reachAhead * 0.5, 0], [reachAhead, 0], [reachAhead * 0.5, 9], [reachAhead * 0.5, -9], [0, 9], [0, -9]] as [number, number][]) {
+      hi = Math.max(hi, groundHeight(this.pos.x + sx * along + sz * side, this.pos.z + sz * along - sx * side));
+    }
+    const floor = Math.max(hi, SEA) + 9;
     const water = gh <= SEA + 0.2;
     this.contact = { skim: false, water: false, ground: gh };
     // Look ahead and lift the nose before a hillside, gently.
     const ahead = this.speed * 1.4;
     const ax = this.pos.x + Math.sin(this.yaw) * ahead;
     const az = this.pos.z + Math.cos(this.yaw) * ahead;
-    const fh = Math.max(groundHeight(ax, az), SEA) + 14;
+    const fh = Math.max(groundHeight(ax, az), SEA) + 34;
     const reach = this.pos.y + Math.sin(this.pitch) * ahead;
-    if (fh > reach && inp.pitch <= 0.01) this.pitch += Math.min(0.9, (fh - reach) * 0.004) * dt * 1.6 * 4;
+    if (fh > reach) this.pitch += Math.min(1.1, (fh - reach) * 0.006) * dt * (inp.pitch <= 0.01 ? 6.4 : 3);
+    if (this.pos.y < floor + 6) this.pos.y += (floor + 6 - this.pos.y) * Math.min(1, dt * 5);
     if (this.pos.y < floor) {
       this.pos.y = floor;
       this.contact = { skim: true, water, ground: gh };
@@ -409,6 +418,9 @@ export class Rig {
     this.shakeT += dt * 37;
     const sh = this.shake * (Math.sin(this.shakeT) + Math.sin(this.shakeT * 1.7 + 2)) * 0.25;
     this.cam.position.y += sh;
+    // The lens never goes under the land.
+    const camFloor = Math.max(groundHeight(this.cam.position.x, this.cam.position.z), SEA) + 3;
+    if (this.cam.position.y < camFloor) this.cam.position.y = camFloor;
     this.cam.lookAt(this.ax.step(this.aim.x, dt, t * 0.7), this.ay.step(this.aim.y, dt, t * 0.7), this.az.step(this.aim.z, dt, t * 0.7));
     // The horizon leans with the turn: a little in the chase, none in the top view.
     if (this.mode !== "top") this.cam.rotateZ(c.roll * (this.mode === "cockpit" ? 0.9 : this.mode === "chase" ? 0.1 : 0.35) + this.tiltD.step(tilt, dt, 0.5));

@@ -252,15 +252,15 @@ export const SEAM = {
 };
 
 export const ARRIVALS: string[] = [
-  "Universe one. The seam is loudest here: a world folded by someone who ran out of time.",
-  "Universe two. The dark is warm and the lanterns remember being people.",
-  "Universe three. Glass trees, and every one of them is listening.",
-  "Universe four. A library with no walls, only shelves and a lot of patience.",
-  "Universe five. Gears that keep time for a clock nobody can find.",
-  "Universe six. The city never stops raining, and the signs never stop arguing.",
-  "Universe seven. Gravity is optional here. The wells are not.",
-  "Universe eight. A dragon's spine, and the fire still means it.",
-  "The Still Point. Where every seam meets. Pull the thread.",
+  "The seam is loudest here: a world folded by someone who ran out of time.",
+  "The dark is warm and the lanterns remember being people.",
+  "Glass trees, and every one of them is listening.",
+  "A library with no walls, only shelves and a lot of patience.",
+  "Gears that keep time for a clock nobody can find.",
+  "The city never stops raining, and the signs never stop arguing.",
+  "Gravity is optional here. The wells are not.",
+  "A dragon's spine, and the fire still means it.",
+  "Where every seam meets. Pull the thread.",
 ];
 
 /** The campaign: eight seams to stitch, then the Still Point. Each world has an act title, what is wrong, and what it feels like when it holds. */

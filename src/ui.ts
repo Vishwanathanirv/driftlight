@@ -352,7 +352,7 @@ export class UI {
     this.ptitle.className = "ptitle";
     $("h2", this.ptitle).textContent = p.name;
     $("p", this.ptitle).textContent = p.line;
-    $("small", this.ptitle).textContent = `Universe U-${String(i + 1).padStart(2, "0")} · ${VERSES[i].genre}`;
+    $("small", this.ptitle).textContent = VERSES[i].genre;
     $(".cap", this.ptitle).textContent = ARRIVALS[i];
     void this.ptitle.offsetWidth;
     this.ptitle.classList.add(`t-${p.id}`, "on");
@@ -474,7 +474,7 @@ export class UI {
         const need = NEED[i] || 1;
         const pct = i === PLACE_COUNT - 1 ? (save.ended ? 100 : 0) : Math.round((100 * (save.lit[i] ? 1 : Math.min(save.got[i], need) / need)) * (save.lit[i] ? 1 : 0.85));
         const state = sealed(i) ? "Sealed" : i === PLACE_COUNT - 1 ? (save.ended ? "Stitched" : "Open") : save.lit[i] ? "Anchored" : "Frayed";
-        return `<div class="jwc${i === here ? " here" : ""}${sealed(i) ? " off" : ""}" style="--ac:${p.accent}"><span class="uc">U-${String(i + 1).padStart(2, "0")}</span><b>${p.name.replace(/^The /, "")}</b><small>${VERSES[i].genre}</small><div class="bar"><i style="width:${pct}%"></i></div><span class="stt">${state}</span>${i === here ? '<em>You are here</em>' : ""}</div>`;
+        return `<div class="jwc${i === here ? " here" : ""}${sealed(i) ? " off" : ""}" style="--ac:${p.accent}"><b>${p.name.replace(/^The /, "")}</b><small>${VERSES[i].genre}</small><div class="bar"><i style="width:${pct}%"></i></div><span class="stt">${state}</span>${i === here ? '<em>You are here</em>' : ""}</div>`;
       }).join("")}</div>`;
     } else if (this.jTab === 1) {
       const p = PLACES[here];
