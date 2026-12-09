@@ -1056,6 +1056,10 @@ function travel(dest: number): void {
   ui.setBars(false);
   resetInput();
   sound.hit("rift");
+  if (!opts.low && scale < 0.95) {
+    scale = 1;
+    resize();
+  }
   warp.travel(PLACES[dest].accent, () => {
     guardian.reset();
     ui.setBoss(null, 0);
@@ -1317,6 +1321,8 @@ let poseStep = -1;
 let poseP = 0;
 let poseR = 0;
 let frameAvg = 16;
+/** After a crossing the picture is kept at full quality for a few seconds: the world swap is a heavy frame, and it must not drag the resolution down. */
+let crossHold = 0;
 let adaptT = 0;
 let uiT = 0;
 let flyAcc = 0;
@@ -1393,7 +1399,13 @@ function frameBody(now: number): void {
   const rawDt = Math.max(0, (now - last) / 1000);
   const dt = Math.min(0.05, rawDt);
   last = now;
-  if (rawDt < 0.25) frameAvg += (rawDt * 1000 - frameAvg) * 0.05;
+  if (warp.active) crossHold = Math.max(crossHold, 6);
+  else if (crossHold > 0) crossHold -= rawDt < 0.5 ? rawDt : 0.5;
+  if (rawDt < 0.25 && crossHold <= 0) frameAvg += (rawDt * 1000 - frameAvg) * 0.05;
+  if (crossHold > 0) {
+    frameAvg = 16;
+    adaptT = 0;
+  }
   adaptT += dt;
   if (adaptT > 2.5) {
     adaptT = 0;
@@ -1585,6 +1597,8 @@ function frameBody(now: number): void {
     }
   } else lensK = Math.min(1, lensK + dt * 1.1);
   applyLens(env.style, LENSES[curLens], playing ? lensK : 0.4, sound.pulse);
+  // No blocky pixels while crossing or just after: the new world always arrives sharp.
+  if (crossHold > 0) env.style.pixel = 1 + (env.style.pixel - 1) * Math.max(0, Math.min(1, 1 - crossHold / 2.5));
   const es = env.style;
   es.glitch += events.fx.glitch + (rewinding > 0 ? 0.35 : 0);
   if (rewinding > 0) {
