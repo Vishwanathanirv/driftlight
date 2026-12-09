@@ -66,6 +66,7 @@ let sirenT = 0;
 let lastStars = 0;
 const wick = new Companion(new THREE.Color(PLACES[0].accent));
 scene.add(hazards.group, wick.group, police.group);
+import { WAYS_PER_WORLD, WAY_R, makeWaystone, wayPos, type Waystone } from "./waystones";
 const HULL = 1;
 let hull = HULL;
 let invulnT = 0;
@@ -1043,6 +1044,66 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   quests.push({ i, x: qx, y: qy, z: qz, jobs: jobList, mesh });
 }
 
+/** Waystones: checkpoints, three to a world. */
+const ways: Waystone[] = [];
+for (let i = 0; i < PLACE_COUNT; i++) {
+  const b = beaconPos(i);
+  for (let k = 0; k < WAYS_PER_WORLD; k++) {
+    const p = wayPos(b.x, b.z, i, k);
+    const wy = Math.max(groundHeight(p.x, p.z), 0) + 90 + k * 26;
+    const wsn = makeWaystone(i, k, p.x, wy, p.z, new THREE.Color(PLACES[i].accent));
+    scene.add(wsn.mesh);
+    ways.push(wsn);
+  }
+}
+function waysTaken(world: number): number {
+  let n = 0;
+  for (const w of ways) if (w.world === world && w.taken) n++;
+  return n;
+}
+function nextWay(world: number): Waystone | null {
+  let best: Waystone | null = null;
+  let bd = Infinity;
+  for (const w of ways) {
+    if (w.world !== world || w.taken) continue;
+    const d = Math.hypot(w.x - craft.pos.x, w.z - craft.pos.z);
+    if (d < bd) {
+      bd = d;
+      best = w;
+    }
+  }
+  return best;
+}
+function wayText(world: number): string {
+  if (world >= STILL) return "";
+  const n = waysTaken(world);
+  if (n >= WAYS_PER_WORLD) return "Checkpoints set";
+  const w = nextWay(world);
+  return w ? `Waystone ${n + 1}/${WAYS_PER_WORLD} · ${Math.round(Math.hypot(w.x - craft.pos.x, w.z - craft.pos.z))} m` : "";
+}
+function waysStep(dt: number): void {
+  for (const w of ways) {
+    const dx = w.x - craft.pos.x;
+    const dz = w.z - craft.pos.z;
+    const near = Math.abs(dx) + Math.abs(dz) < 2600;
+    w.mesh.visible = near;
+    if (!near) continue;
+    w.mesh.rotation.y += dt * (w.taken ? 0.3 : 1.2);
+    if (w.taken || dead || walker.on || jobs.active) continue;
+    if (Math.hypot(dx, w.y - craft.pos.y, dz) < WAY_R) {
+      w.taken = true;
+      w.mat.color.set(0xffd98a);
+      anchor = { x: w.x, y: w.y, z: w.z, yaw: craft.yaw };
+      anchorT = 90;
+      sound.chord(w.world);
+      bursts.burst(w.x, w.y, w.z, 26, 34, new THREE.Color(0xffd98a));
+      const n = waysTaken(w.world);
+      ui.toast(n >= WAYS_PER_WORLD ? "Checkpoint saved · all three waystones lit" : `Checkpoint saved · waystone ${n} of ${WAYS_PER_WORLD}`, 2600);
+      buzz(25);
+    }
+  }
+}
+
 /** Cross to another world: the gate opens, the iris closes, and we are there. */
 function travel(dest: number): void {
   gateCool = 14;
@@ -1244,6 +1305,10 @@ function begin(cont: boolean, daily = false): void {
   applyUpgrades();
   aegis = 1;
   anchor = null;
+  for (const w of ways) {
+    w.taken = false;
+    w.mat.color.set(new THREE.Color(PLACES[w.world].accent));
+  }
   camAuto = false;
   rig.mode = CHOICE_CAMS.includes(save.cam as CamMode) ? (save.cam as CamMode) : "chase";
   cutT = 4;
@@ -1573,6 +1638,7 @@ function frameBody(now: number): void {
         }
         if (gateCool <= 0 && !dead && !walker.on && Math.hypot(g.x - craft.pos.x, g.y - craft.pos.y, g.z - craft.pos.z) < 36) travel(portalDest(g.i));
       }
+      waysStep(dt);
       for (const q of quests) {
         q.mesh.rotation.y += dt * 0.9;
         if (gateCool <= 0 && !dead && !walker.on && !jobs.active && Math.hypot(q.x - craft.pos.x, q.z - craft.pos.z) < 60 && craft.pos.y - q.y < 140) startQuest(q.i, q.jobs);
@@ -1818,7 +1884,8 @@ function coach(dt: number): void {
 }
 
 function refreshHud(pi: number): void {
-  ui.setObjective(objective(pi));
+  const wt = wayText(pi);
+  ui.setObjective(wt ? `${objective(pi)} · ${wt}` : objective(pi));
   const rows: { label: string; value: string; done: boolean }[] = [];
   const markers: Marker[] = [];
   const bear = (x: number, z: number): number => -angDiff(Math.atan2(x - craft.pos.x, z - craft.pos.z), craft.yaw);
@@ -1834,6 +1901,8 @@ function refreshHud(pi: number): void {
       const k = keeperPos(pi);
       markers.push({ label: "Keeper", bearing: bear(k.x, k.z), hot: keeperHot });
     }
+    const nw = nextWay(pi);
+    if (nw) markers.push({ label: "Waystone", bearing: bear(nw.x, nw.z) });
     const g = game.gatePos();
     if (g && !save.gates[pi]) markers.push({ label: game.gateProgress() === 0 ? "Course" : "Gate", bearing: bear(g.x, g.z), hot: courseHot });
     if (!save.lit[pi]) {
