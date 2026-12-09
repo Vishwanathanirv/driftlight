@@ -4,6 +4,10 @@ A 3D game that never ends the way you expect. Cross thirteen places, each with i
 
 Twelve lanterns, then the Still Point. One hit ends the run, after one warning from the Aegis. You come back in the same world.
 
+## Feedback and stats
+
+A coralctrl opening plays first. The speech-bubble button on the left edge sends written feedback, and the next button toggles full screen (phones go full screen on the first tap). Play counts, minutes and country are counted anonymously: no names, cookies or IP addresses, and Do Not Track is respected. Cloudflare Web Analytics is also enabled.
+
 ## Every journey is different
 
 One seed per journey picks, for each world:
