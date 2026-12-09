@@ -278,6 +278,8 @@ export class Rig {
   private aim = new THREE.Vector3();
   private shakeT = 0;
   shake = 0;
+  /** 0..1: a push on the field of view, used while crossing between worlds. */
+  punch = 0;
 
   cycle(): CamMode {
     this.mode = CAMERAS[(CAMERAS.indexOf(this.mode) + 1) % CAMERAS.length];
@@ -297,7 +299,7 @@ export class Rig {
     let up = 4.6;
     let look = 30;
     let side = 0;
-    let fovT = 66 + sp * 16 + c.boosting * 12;
+    let fovT = 66 + sp * 16 + c.boosting * 12 + this.punch * 22;
     let direct = false;
     let tilt = 0;
     const flat = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));

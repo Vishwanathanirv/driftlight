@@ -323,7 +323,7 @@ export class Game {
     }
     // A place whose three threads are done relights its lantern.
     for (let i = 0; i < STILL; i++) {
-      if (!this.save.lit[i] && this.save.got[i] >= NEED[i] && this.save.gates[i] && this.save.keeper[i]) {
+      if (!this.save.lit[i] && this.save.got[i] >= NEED[i] && this.save.gates[i] && this.save.keeper[i] && this.save.deeds.includes(`g:${i}`)) {
         this.save.lit[i] = true;
         this.refreshBeacons();
         hooks.lit(i);

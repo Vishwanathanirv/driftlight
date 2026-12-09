@@ -20,9 +20,9 @@ export class Warp {
   private mid: (() => void) | null = null;
   private fired = false;
   private t = 0;
-  private static readonly IN = 1.25;
+  private static readonly IN = 1.45;
   private static readonly HOLD = 0.14;
-  private static readonly OUT = 1.15;
+  private static readonly OUT = 1.4;
 
   constructor(private fx: (kind: string, v?: number) => void) {}
 

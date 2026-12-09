@@ -45,6 +45,8 @@ export interface Save {
   deeds: string[];
   /** Contracts finished in each world, 0..4. */
   contracts: number[];
+  /** The shop: what you own and which livery you wear. */
+  shop: { own: string[]; use: string };
 }
 
 export interface Gig {
@@ -70,7 +72,7 @@ export function dailySeed(day: string): number {
 }
 const bools = (n: number): boolean[] => new Array(n).fill(false);
 
-export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "chase", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {}, up: { aegis: 1 }, marks: [], medals: {}, daily: "", contracts: new Array(PLACE_COUNT).fill(0), deeds: [] });
+export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "chase", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {}, up: { aegis: 1 }, marks: [], medals: {}, daily: "", contracts: new Array(PLACE_COUNT).fill(0), deeds: [], shop: { own: [], use: "" } });
 
 const arr = <T>(v: unknown, n: number, ok: (x: unknown) => x is T, def: T): T[] => {
   const a = Array.isArray(v) ? v : [];
@@ -150,7 +152,8 @@ export function clean(raw: unknown): Save {
     up: r.up && typeof r.up === "object" ? Object.fromEntries(Object.entries(r.up).filter(([k, v]) => k.length < 12 && typeof v === "number" && v >= 0 && v <= 5)) : { ...f.up },
     marks: Array.isArray(r.marks) ? [...new Set(r.marks.filter((x): x is string => typeof x === "string" && x.length < 16))].slice(0, 40) : [],
     contracts: arr(r.contracts, PLACE_COUNT, isN, 0).map((n) => Math.min(4, Math.max(0, Math.floor(n)))),
-    deeds: Array.isArray(r.deeds) ? [...new Set(r.deeds.filter((s): s is string => typeof s === "string" && /^[brd]:\d{1,2}(:\d{1,2})?$/.test(s)))].slice(0, 400) : [],
+    shop: { own: Array.isArray(r.shop?.own) ? [...new Set(r.shop.own.filter((x): x is string => typeof x === "string" && /^[a-z]{2,12}$/.test(x)))].slice(0, 40) : [], use: typeof r.shop?.use === "string" && /^[a-z]{0,12}$/.test(r.shop.use) ? r.shop.use : "" },
+    deeds: Array.isArray(r.deeds) ? [...new Set(r.deeds.filter((s): s is string => typeof s === "string" && /^[brdg]:\d{1,2}(:\d{1,2})?$/.test(s)))].slice(0, 400) : [],
     daily: typeof r.daily === "string" && /^\d{4}-\d\d-\d\d$/.test(r.daily) ? r.daily : "",
     medals: r.medals && typeof r.medals === "object" ? Object.fromEntries(Object.entries(r.medals).filter(([k, v]) => k.length < 12 && typeof v === "number" && v >= 1 && v <= 3)) : {},
   };

@@ -221,6 +221,15 @@ export class Hazards {
     }
   }
 
+  /** One mine thrown from a point: the Guardian's attack. */
+  summon(x: number, y: number, z: number): void {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x14060a, emissive: 0xff2d55, emissiveIntensity: 1.2, flatShading: true });
+    const h = this.base("mine", new THREE.Mesh(new THREE.IcosahedronGeometry(6, 0), mat), x, y, z, 11, [mat]);
+    h.life = 14;
+    h.spin = 38;
+    this.add(h);
+  }
+
   /** A sudden ring of mines closing in. */
   ambush(c: Craft, n = 11): void {
     for (let i = 0; i < n; i++) {

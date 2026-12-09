@@ -10,6 +10,7 @@ import { MARKS } from "./marks";
 import { JOB_NAMES, VERSES } from "./verses";
 import { CONTROLS, DANGERS } from "./cause";
 import { CONTRACTS } from "./contracts";
+import { SHOP, type ShopItem } from "./shop";
 
 const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T => root.querySelector(sel) as T;
 
@@ -23,6 +24,7 @@ export interface UIHandlers {
   boost(on: boolean): void;
   choose(n: number): void;
   buy(id: string): void;
+  shop(id: string): void;
   rewind(): void;
   fire(on: boolean): void;
   walk(): void;
@@ -89,6 +91,8 @@ export class UI {
       <div class="card" id="card"><small></small><h3></h3><p></p></div>
       <div class="journal" id="journal"></div>
       <div class="draft" id="draft"></div>
+      <div class="boss" id="boss"><b></b><span><i></i></span></div>
+      <div class="coins" id="coins"></div>
       <div class="over" id="over"></div>
       <div class="fade" id="fade"></div>
       <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Search for the last light.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
@@ -477,6 +481,26 @@ export class UI {
     f(i);
   }
 
+  private bossEl: HTMLElement | null = null;
+  private coinsEl: HTMLElement | null = null;
+  private coinsShown = -1;
+
+  setBoss(name: string | null, frac: number): void {
+    this.bossEl = this.bossEl ?? $("#boss");
+    this.bossEl.classList.toggle("on", name !== null);
+    if (name === null) return;
+    const b = $("b", this.bossEl);
+    if (b.textContent !== name) b.textContent = name;
+    $("i", this.bossEl).style.width = Math.round(Math.max(0, Math.min(1, frac)) * 100) + "%";
+  }
+
+  setCoins(n: number): void {
+    if (n === this.coinsShown) return;
+    this.coinsShown = n;
+    this.coinsEl = this.coinsEl ?? $("#coins");
+    this.coinsEl.textContent = n.toLocaleString("en");
+  }
+
   private jTab = 0;
   private jLast: { save: Save; here: number } | null = null;
 
@@ -490,7 +514,7 @@ export class UI {
     const sealed = (i: number): boolean => i === PLACE_COUNT - 1 && !save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);
     const lit = save.lit.slice(0, STILL).filter(Boolean).length;
     const found = save.found.length;
-    const tabs = ["Worlds", "Mission", "Loadout", "Codex", "Guide"];
+    const tabs = ["Worlds", "Mission", "Shop", "Codex", "Guide"];
     const rank = Math.min(9, Math.floor((lit * 2 + save.done / 3 + save.marks.length / 4) / 2));
     const ranks = ["Drifter", "Courier", "Runner", "Seamrunner", "Stitcher", "Warden-proof", "Anchor", "Lightbearer", "Keystone", "Mythic"];
     let body = "";
@@ -526,12 +550,24 @@ export class UI {
     } else {
       body = `<div class="jshop jguide">${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div>`;
     }
+    if (this.jTab === 2) {
+      const row = (it: ShopItem): string => {
+        const own = it.kind === "livery" && save.shop.own.includes(it.id);
+        const worn = save.shop.use === it.id;
+        const label = it.kind === "livery" ? (own ? (worn ? "Worn" : "Wear") : it.cost + "") : it.cost + "";
+        const dis = !own && save.shine < it.cost ? "disabled" : "";
+        const dot = it.color ? `<i class="sw" style="background:${it.color}"></i>` : "";
+        return `<div class="up"><b>${dot}${it.name}</b><small>${it.text}</small><button class="btn" data-shop="${it.id}" ${dis}>${label}</button></div>`;
+      };
+      body += `<div class="jshop"><h3>Supplies</h3>${SHOP.filter((x) => x.kind === "supply").map(row).join("")}<h3>Liveries</h3>${SHOP.filter((x) => x.kind === "livery").map(row).join("")}</div>`;
+    }
     this.journalEl.innerHTML = `<div class="jhead"><div><h2>Multiverse</h2><div class="sub">${ranks[rank]} · ${lit}/${STILL} anchors · ${found} found · ${Math.round(save.time / 60)} min airborne · ${save.done} jobs · code ${save.seed.toString(36)}</div></div><div class="jbtn"><button class="btn jshare" id="jsh">Share</button><button class="btn jclose" id="jc">Close</button></div></div><nav class="jtabs">${tabs.map((t, n) => `<button class="jt${n === this.jTab ? " on" : ""}" data-tab="${n}">${t}</button>`).join("")}</nav><div class="jbody">${body}</div>`;
     this.journalEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       this.jTab = Number((b as HTMLElement).dataset.tab);
       this.openJournal(save, true, here);
     }));
     this.journalEl.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => this.h.travelTo(Number((b as HTMLElement).dataset.go))));
+    this.journalEl.querySelectorAll("[data-shop]").forEach((b) => b.addEventListener("click", () => this.h.shop((b as HTMLElement).dataset.shop as string)));
     this.journalEl.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => this.h.buy((b as HTMLElement).dataset.up as string)));
     $("#jc").addEventListener("click", () => this.h.journal(false));
     $("#jsh").addEventListener("click", () => this.h.share());

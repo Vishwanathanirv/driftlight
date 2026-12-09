@@ -60,6 +60,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## Guardians, coins and the shop
+
+When a world's sparks, gates and keeper are done, a Guardian wakes at its lantern. It circles, throws mines, and gets faster as it weakens. Shoot it down with pulses (F) to light the lantern and win 30 shine. Coin trails hang in the sky in every world; fly through them to collect shine. Spend it in the journal Shop: workshop upgrades, supplies (Hull Patch, Gust Flask) and six liveries for your wings and scarf.
+
 ## Secrets
 
 Every world hides a seventh landmark, farther out than the six you can see from the lantern. Find it and it pays 25 shine. The codex lists only what you have found.

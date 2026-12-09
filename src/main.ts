@@ -28,6 +28,9 @@ import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
 import { Sound } from "./audio";
 import { Boons } from "./boons";
+import { Guardian } from "./guardian";
+import { Coins } from "./coins";
+import { liveryColor, transact } from "./shop";
 import { EchoRecorder, decodeEcho, echoAt, encodeEcho, type EchoPose } from "./echo";
 import { CHAPTERS, ENDING, HINTS, LORE, PROLOGUE, CHEERS } from "./story";
 import { GATES, SECRET, beaconPos, keeperPos } from "./layout";
@@ -119,6 +122,63 @@ const echoBody = new THREE.Group();
   echoBody.visible = false;
   scene.add(echoBody);
 }
+// ---------------------------------------------------------------- guardians, coins, the shop
+const guardian = new Guardian();
+const coins = new Coins();
+scene.add(guardian.group, coins.group);
+let guardWorld = -1;
+const GUARD_NAMES = ["Fold-Wraith", "Wick-Eater", "Glass Choir", "Margin Beast", "Clockwork Tyrant", "Static Saint", "Well-Warden", "Cinder Wyrm", "Blot", "Aurora Shade", "Twin-Sun Mirage", "Bell Ringer", "Stillness"];
+function defeatGuardian(): void {
+  const i = guardWorld;
+  bursts.burst(guardian.pos.x, guardian.pos.y, guardian.pos.z, 60, 60, new THREE.Color(PLACES[Math.max(0, i)].accent));
+  if (i >= 0 && !save.deeds.includes(`g:${i}`)) save.deeds.push(`g:${i}`);
+  save.shine += 30;
+  save.stats.guardians = (save.stats.guardians ?? 0) + 1;
+  hazards.clear();
+  ui.setBoss(null, 0);
+  ui.toast("Guardian down · +30 shine", 3000);
+  sound.hit("win");
+  flashV = 0.5;
+  rig.shake = Math.max(rig.shake, 0.6);
+  store(save);
+}
+function updateGuardian(dt: number): void {
+  const pi = dominant(w);
+  const ready = playing && !dead && !warp.active && pi < STILL && !save.lit[pi] && save.got[pi] >= NEED[pi] && save.gates[pi] && save.keeper[pi] && !save.deeds.includes(`g:${pi}`);
+  if (guardian.active && (!ready || pi !== guardWorld)) {
+    guardian.reset();
+    ui.setBoss(null, 0);
+  }
+  if (!guardian.active && ready) {
+    const b = beaconPos(pi);
+    if ((b.x - craft.pos.x) ** 2 + (b.z - craft.pos.z) ** 2 < 1100 * 1100) {
+      guardWorld = pi;
+      guardian.spawn(b.x, b.y, b.z, new THREE.Color(PLACES[pi].accent));
+      ui.toast(`${GUARD_NAMES[pi] ?? "A Guardian"} wakes · F fires`, 3600);
+    }
+  }
+  if (!guardian.active) return;
+  guardian.update(dt, craft, time, (x, y, z) => hazards.summon(x, y, z));
+  ui.setBoss(GUARD_NAMES[guardWorld] ?? "Guardian", guardian.hp / 12);
+  if (invulnT <= 0 && guardian.touches(craft)) hurt("mine", guardian.pos.x, guardian.pos.z);
+}
+function updateCoins(dt: number): void {
+  const live = playing && !dead && !walker.on && !warp.active && !journalOpen;
+  const r = coins.update(dt, craft, time, (x, z) => groundHeight(x, z), live);
+  if (r.got > 0) {
+    save.shine += r.got * (1 + boons.shineBonus());
+    sound.spark(dominant(w), r.chain);
+  }
+  ui.setCoins(save.shine);
+}
+function applyLivery(): void {
+  const lv = liveryColor(save);
+  if (!lv) return;
+  (body.scarf.material as THREE.MeshBasicMaterial).color.set(lv);
+  body.wingMat.color.set(lv);
+  body.wingMat.emissive.set(lv);
+}
+
 const echoPose: EchoPose = { x: 0, y: 0, z: 0, yaw: 0 };
 let echoMet = false;
 function updateEcho(dt: number): void {
@@ -258,6 +318,23 @@ const ui = new UI(
     },
     journal: (open) => toggleJournal(open),
     boost: (on) => (touchBoost = on),
+    shop: (id) => {
+      const r = transact(save, id);
+      if (r === "poor") sound.hit("lose");
+      else if (r !== "none") {
+        sound.hit("win");
+        if (r === "bought" && id === "hull") {
+          aegis = 1;
+          ui.toast("Aegis restored", 1800);
+        } else if (r === "bought" && id === "flask") {
+          craft.gust = 1;
+          ui.toast("Gust filled", 1800);
+        } else ui.toast(r === "off" ? "Livery off" : "Livery worn", 1600);
+        applyLivery();
+        store(save);
+      }
+      ui.openJournal(save, true, dominant(weights(craft.pos.x, craft.pos.z, w)));
+    },
     buy: (id) => {
       if (buy(save, id)) {
         sound.hit("win");
@@ -430,6 +507,7 @@ const hooks: Hooks = {
     body.wingMat.emissive.set(variants[i].livery);
     body.trimMat.emissive.set(PLACES[i].accent);
     (body.scarf.material as THREE.MeshBasicMaterial).color.set(PLACES[i].accent);
+    applyLivery();
     sound.ping();
     save.at = { x: craft.pos.x, y: craft.pos.y, z: craft.pos.z, yaw: craft.yaw };
     store(save);
@@ -747,6 +825,12 @@ function breathe(): void {
     const s = 160 + Math.random() * 60;
     bursts.spawn(craft.pos.x + craft.fwd.x * 6, craft.pos.y + craft.fwd.y * 6 - 0.6, craft.pos.z + craft.fwd.z * 6, craft.fwd.x * s, craft.fwd.y * s, craft.fwd.z * s, 0.35, 2.2, tmpColor.set(PLACES[dominant(w)].accent));
   }
+  if (guardian.inSights(craft)) {
+    bursts.burst(guardian.pos.x, guardian.pos.y, guardian.pos.z, 14, 26, new THREE.Color(0xffd08a));
+    sound.crack();
+    if (guardian.hit()) defeatGuardian();
+    else ui.toast("Hit", 500);
+  }
   const n = hazards.shoot(craft);
   if (n > 0) {
     bump(2);
@@ -926,6 +1010,9 @@ function travel(dest: number): void {
   resetInput();
   sound.hit("rift");
   warp.travel(PLACES[dest].accent, () => {
+    guardian.reset();
+    ui.setBoss(null, 0);
+    coins.clear();
     jumpTo(dest);
     window.setTimeout(() => draftBoon("New world · choose a boon"), 2600);
   });
@@ -1070,6 +1157,8 @@ function begin(cont: boolean, daily = false): void {
     if (!cont) {
       rotateEcho();
       echoMet = false;
+      coins.clear();
+      guardian.reset();
       const keep = { sound: save.sound, invert: save.invert, cam: save.cam };
       save = Object.assign(fresh(), keep);
       if (pendingSeed !== null) {
@@ -1515,6 +1604,9 @@ function frameBody(now: number): void {
   body.animate(dt, time, fps > 0 ? Math.floor(time * fps) / fps : time, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, craft.roll);
   updateScarf(dt, fps);
   updateEcho(dt);
+  updateGuardian(dt);
+  updateCoins(dt);
+  rig.punch = warp.swirl;
   const gnd = craft.contact.ground;
   const alt = Math.max(0, craft.pos.y - Math.max(gnd, 0));
   shadow.position.set(craft.pos.x, Math.max(gnd, 0) + 0.25, craft.pos.z);
@@ -1613,6 +1705,7 @@ function objective(pi: number): string {
   if (save.got[pi] < NEED[pi]) return `${ch.act} · ${ch.wrong}: ${NEED[pi] - save.got[pi]} to go`;
   if (!save.gates[pi]) return `${ch.act} · Fly the lit rings to carry the thread`;
   if (!save.keeper[pi]) return `${ch.act} · The Keeper knows where the seam starts`;
+  if (!save.deeds.includes(`g:${pi}`)) return `${ch.act} · A Guardian wakes at the lantern: shoot it down with F`;
   return `${ch.act} · Fly to the lantern and stitch it`;
 }
 
@@ -1765,7 +1858,7 @@ if (import.meta.env.DEV) {
     perf, walker, mech,
     sound,
     craft, rig, keys, get game() { return game; }, get save() { return save; }, terrain, props, scene, ui, water, env,
-    freeze: (v: boolean) => (freeze = v),
+    freeze: (v: boolean) => (freeze = v), guardian, coins,
     tp: (i: number, y = 150, yaw = 0) => { scarfReady = false; keys.clear(); craft.reset(PLACES[i].x, y, PLACES[i].z, yaw); rig.snap(); props.update(craft.pos.x, craft.pos.z, 900, true); },
     at: (x: number, y: number, z: number, yaw = 0) => { scarfReady = false; craft.reset(x, y, z, yaw); rig.snap(); props.update(x, z, 900, true); },
     begin: () => begin(true),
