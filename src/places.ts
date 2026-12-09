@@ -52,7 +52,7 @@ export interface Place {
 }
 
 const RING = 3600;
-const WORLD_COUNT = 8;
+const WORLD_COUNT = 10;
 const at = (i: number): [number, number] => {
   const a = (i * Math.PI * 2) / WORLD_COUNT - Math.PI / 2;
   return [Math.cos(a) * RING, Math.sin(a) * RING];
@@ -231,6 +231,48 @@ export const PLACES: readonly Place[] = [
     fps: 0,
   },
   {
+    id: "ink",
+    name: "The Ink Gardens",
+    line: "Every hill was drawn once and never corrected.",
+    x: at(8)[0],
+    z: at(8)[1],
+    sky: [0xdcd8d0, 0xf2eee6, 0xfffaf0],
+    fog: 0xf0eadf,
+    fogFar: 1500,
+    ground: [0xe2dccb, 0xfbf7ee, 0xb5ac9a],
+    sun: 0xfff2e0,
+    sunPower: 2.4,
+    hemiSky: 0xfffaf0,
+    hemiGround: 0xb9b0a0,
+    accent: "#ff3b30",
+    style: st({ levels: 4, outline: 1, hatch: 0.55, sat: 0.3, contrast: 1.2, grain: 0.06, boil: 1, tint: [1.02, 1, 0.98], bloom: 0.1 }),
+    motion: "stop",
+    air: { pull: 1, gust: 0.15 },
+    music: { root: 164.8, scale: [0, 3, 5, 7, 10], wave: "triangle" },
+    fps: 8,
+  },
+  {
+    id: "aurora",
+    name: "The Aurora Reach",
+    line: "The sky is the only thing here that moves on purpose.",
+    x: at(9)[0],
+    z: at(9)[1],
+    sky: [0x12306a, 0x2f74bc, 0xaaf2e2],
+    fog: 0x6ea8c8,
+    fogFar: 1800,
+    ground: [0xc7e2f2, 0xf4fbff, 0x86aac4],
+    sun: 0xc8ffe8,
+    sunPower: 2.2,
+    hemiSky: 0xbfe8ff,
+    hemiGround: 0x6a8aa8,
+    accent: "#5cffc8",
+    style: st({ bloom: 0.9, sat: 1.3, contrast: 1.05, tint: [0.96, 1.05, 1.08], vignette: 0.2 }),
+    motion: "breathe",
+    air: { pull: 0.9, gust: 0.3 },
+    music: { root: 130.8, scale: [0, 2, 4, 7, 9, 11], wave: "sine" },
+    fps: 0,
+  },
+  {
     id: "still",
     name: "The Still Point",
     line: "Where the weather stops to think.",
@@ -359,6 +401,10 @@ function placeHeightRaw(i: number, x: number, z: number): number {
       const lava = fbm(x / 380 + 17, z / 380, 3, 59);
       return 14 + 215 * Math.pow(r, 1.9) + 14 * fbm(x / 130, z / 130, 3, 61) - (lava < 0.4 ? (0.4 - lava) * 130 : 0);
     }
+    case 8:
+      return 10 + 70 * Math.pow(ridge(x / 520, z / 520, 4, 71), 1.8) + 9 * fbm(x / 150, z / 150, 3, 73);
+    case 9:
+      return 12 + 96 * Math.pow(ridge(x / 720, z / 720, 4, 77), 2.1) + 11 * fbm(x / 190, z / 190, 3, 79);
     default: {
       const r = Math.hypot(x, z);
       return 4 + 78 * Math.exp(-Math.pow(r / 640, 2)) + 3 * fbm(x / 120, z / 120, 2, 37);

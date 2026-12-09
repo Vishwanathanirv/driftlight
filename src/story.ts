@@ -281,3 +281,54 @@ export const CHAPTERS: Chapter[] = [
   { act: "Act VIII · The Ember", wrong: "The spine is cooling from the inside", held: "The fire remembers its name." },
   { act: "Final Act · The Still Point", wrong: "Every thread meets here", held: "Nothing left to stitch. Fly anyway." },
 ];
+
+// The Ink Gardens and the Aurora Reach sit before the Still Point.
+LORE.splice(8, 0,
+  {
+    keeper: {
+      name: "Old Sumi",
+      lines: ["Quiet. The paper is still wet.", "Everything here was drawn once and never corrected.", "The big gate lost its red. Without red, nothing here knows where to stop."],
+      ask: "Who drew the hills?",
+      replies: [
+        { label: "Ask the brush", reply: "The brush forgot. That is why the hills are so confident." },
+        { label: "Offer a stroke", reply: "Lovely. Only do not lift. A lifted line is a lie." },
+      ],
+      gift: "Take this. One drop of the good black.",
+    },
+    landmarks: [
+      { title: "The Torii That Left", text: "Only its shadow stayed. The shadow is very proud." },
+      { title: "Mountain in Three Lines", text: "A fourth would be showing off." },
+      { title: "The Unsigned Wave", text: "Great art. Nobody will confess." },
+      { title: "Ink Well, Bottomless", text: "Dropped a stone to measure it. Heard a gasp, not a splash." },
+      { title: "A Spot of Red", text: "The only colour for a thousand miles, and it is sure it is the main character." },
+      { title: "Brushstroke Bridge", text: "Crosses nothing. Crossing it counts anyway." },
+    ],
+    whispers: ["Never lift the brush.", "White is not empty. It is room.", "The hills are only as old as the last drying.", "A line drawn fast looks sure of itself."],
+  },
+  {
+    keeper: {
+      name: "Keeper Vael",
+      lines: ["Look up. No, higher. There.", "The sky here is the only thing that moves on purpose.", "It stopped mid-sweep. Somebody should ask why, politely."],
+      ask: "Why did the lights go still?",
+      replies: [
+        { label: "Ask the sky", reply: "It said it was resting. It lied. A lovely lie." },
+        { label: "Sing to it", reply: "Off key. It likes that. It will sing back." },
+      ],
+      gift: "A little cold. It keeps.",
+    },
+    landmarks: [
+      { title: "The Frozen Applause", text: "A crowd of ice, caught mid-clap." },
+      { title: "Glacier With Opinions", text: "Moves one inch a year, mostly in disagreement." },
+      { title: "Aurora Seed", text: "A spark the sky dropped. Warm, and a little embarrassed." },
+      { title: "The Silent Observatory", text: "Telescopes pointed at each other, politely." },
+      { title: "Frost Cathedral", text: "Built by no one, in a hurry." },
+      { title: "Snowfall Clock", text: "Counts every flake. Is at a very large number." },
+    ],
+    whispers: ["Cold is just slow heat.", "The lights bend toward kindness.", "Ice remembers footprints longer than you do.", "Listen: the silence has a pitch."],
+  },
+);
+ARRIVALS.splice(8, 0, "Pale hills, one red gate, and a brush that has not lifted since morning.", "A sky that moves on purpose, over ice that waits.");
+CHAPTERS.splice(8, 0,
+  { act: "Act IX · The Blot", wrong: "A drop of ink is spreading the wrong way", held: "The line finds its end. The paper sighs, relieved." },
+  { act: "Act X · The Hush", wrong: "The lights have stopped mid-sweep", held: "The sky resumes, a little shy." },
+);

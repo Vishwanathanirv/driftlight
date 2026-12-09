@@ -1,8 +1,8 @@
 # Driftlight
 
-A 3D game that never ends the way you expect. Cross nine places, each with its own look, motion, craft and sound. Something is always about to interrupt.
+A 3D game that never ends the way you expect. Cross eleven places, each with its own look, motion, craft and sound. Something is always about to interrupt.
 
-Eight lanterns, then the Still Point. One hit ends the run, after one warning from the Aegis. You come back in the same world.
+Ten lanterns, then the Still Point. One hit ends the run, after one warning from the Aegis. You come back in the same world.
 
 ## Every journey is different
 

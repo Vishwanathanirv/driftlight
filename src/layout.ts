@@ -16,7 +16,7 @@ const at = (i: number, ang: number, r: number, lift: number): Pt => {
 
 /** The lantern of each place stands at its middle. */
 export const beaconPos = (i: number): Pt => at(i, 0, 0, 0);
-export const LANDMARKS = [6, 6, 6, 6, 6, 6, 6, 6, 3];
+export const LANDMARKS = [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 3];
 
 /** Six landmarks in a loose ring round the lantern. */
 export function landmarkPos(i: number, k: number): Pt {

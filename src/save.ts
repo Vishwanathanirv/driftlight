@@ -84,6 +84,11 @@ function widen<T>(a: unknown, fill: T): unknown {
   return Array.isArray(a) && a.length === 7 ? [...a.slice(0, 6), fill, fill, a[6]] : a;
 }
 
+/** Saves from before the Ink Gardens and the Aurora Reach have nine slots: the Still Point slides to the end again. */
+function widen9<T>(a: unknown, fill: T): unknown {
+  return Array.isArray(a) && a.length === 9 ? [...a.slice(0, 8), fill, fill, a[8]] : a;
+}
+
 export function clean(raw: unknown): Save {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Save>;
   const old = Array.isArray(r.got) && r.got.length === 7;
@@ -95,6 +100,15 @@ export function clean(raw: unknown): Save {
     r.at = null;
     if (Array.isArray(r.found)) r.found = r.found.map((s) => (typeof s === "string" ? s.replace(/^6:/, "8:") : s));
   }
+  if (Array.isArray(r.got) && r.got.length === 9) {
+    r.got = widen9(r.got, 0) as number[];
+    r.gates = widen9(r.gates, false) as boolean[];
+    r.keeper = widen9(r.keeper, false) as boolean[];
+    r.lit = widen9(r.lit, false) as boolean[];
+    r.contracts = widen9(r.contracts, 0) as number[];
+    r.at = null;
+    if (Array.isArray(r.found)) r.found = r.found.map((s) => (typeof s === "string" ? s.replace(/^8:/, "10:") : s));
+  }
   const f = fresh();
   const at = r.at && typeof r.at === "object" && [r.at.x, r.at.y, r.at.z, r.at.yaw].every((n) => typeof n === "number" && Number.isFinite(n)) ? { x: r.at.x, y: Math.min(900, Math.max(5, r.at.y)), z: r.at.z, yaw: r.at.yaw } : null;
   return {
@@ -104,7 +118,7 @@ export function clean(raw: unknown): Save {
     gates: arr(r.gates, PLACE_COUNT, isB, false),
     keeper: arr(r.keeper, PLACE_COUNT, isB, false),
     lit: arr(r.lit, PLACE_COUNT, isB, false),
-    found: Array.isArray(r.found) ? [...new Set(r.found.filter((s): s is string => typeof s === "string" && /^\d:\d$/.test(s)))] : [],
+    found: Array.isArray(r.found) ? [...new Set(r.found.filter((s): s is string => typeof s === "string" && /^\d{1,2}:\d$/.test(s)))] : [],
     invert: r.invert === true,
     cam: typeof r.cam === "string" && r.cam !== "auto" ? r.cam.slice(0, 12) : f.cam,
     sound: r.sound !== false,

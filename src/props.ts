@@ -123,6 +123,14 @@ const DEFS: Def[] = [
   { place: 7, parts: [{ geo: new THREE.OctahedronGeometry(0.5, 0).translate(0, 0.5, 0), emissive: 0xff6a1a, emissiveIntensity: 1.9, motion: "breathe" }], density: 0.3, size: [4, 11], height: [8, 26], minH: 3, palette: [0xff7a2e, 0xffb05a, 0xff4a1a], per: 2 },
   { place: 7, parts: [{ geo: new THREE.IcosahedronGeometry(0.5, 0), emissive: 0xffa04a, emissiveIntensity: 2.4, motion: "breathe" }], density: 0.6, size: [1.2, 2.6], height: [1.2, 2.6], lift: [6, 90], palette: [0xffa04a, 0xff6a1a, 0xffd08a], per: 3 },
   { place: 7, parts: [{ geo: merged([[cyl(0.08, 0.13, 5, 0, 1), 0x1a0e0a], [cone(0.4, 2.5, 0.45, 0.8), 0x2a1410]]), motion: "sway" }], density: 0.35, size: [8, 20], height: [10, 26], minH: 5, palette: [0x5a3a30, 0x6e4a3c] },
+  // ---- Ink Gardens: brush pines, vermilion gates, stone slabs
+  { place: 8, parts: [{ geo: merged([[cyl(0.06, 0.1, 5, 0, 0.7), 0x2a2622], [cone(0.45, 5, 0.4, 0.6), 0x3a3630]]), motion: "stop" }], density: 0.5, size: [6, 14], height: [10, 26], minH: 2, palette: [0xffffff, 0xd8d2c6, 0xb8b0a2] },
+  { place: 8, parts: [{ geo: box(0.3, 1, 0.3), motion: "still", emissive: 0xff3b30, emissiveIntensity: 0.5 }], density: 0.07, size: [20, 34], height: [40, 90], minH: 3, palette: [0xff3b30, 0xe02a20] },
+  { place: 8, parts: [{ geo: box(1, 1, 1), motion: "stop" }], density: 0.1, size: [30, 70], height: [10, 30], minH: 2, palette: [0xf4efe6, 0xe0d9cc, 0xc9c1b2] },
+  // ---- Aurora Reach: ice spires, snow pines, drifting lights
+  { place: 9, parts: [{ geo: new THREE.OctahedronGeometry(0.5, 0).translate(0, 0.5, 0), emissive: 0x9af0ff, emissiveIntensity: 0.45, opacity: 0.85, motion: "breathe", roughness: 0.2, metalness: 0.2 }], density: 0.22, size: [8, 24], height: [24, 90], minH: 6, palette: [0xcfeeff, 0xa8e0ff, 0x9af0e0] },
+  { place: 9, parts: [{ geo: merged([[cyl(0.05, 0.09, 5, 0, 0.6), 0x6a7a8a], [cone(0.5, 5, 0.35, 0.65), 0xffffff]]), motion: "sway" }], density: 0.5, size: [6, 14], height: [10, 26], minH: 3, palette: [0xffffff, 0xe6f4ff, 0xcfe8f8] },
+  { place: 9, parts: [{ geo: new THREE.IcosahedronGeometry(0.5, 0), emissive: 0x7cffd8, emissiveIntensity: 1.8, motion: "breathe" }], density: 0.45, size: [1.4, 3], height: [1.4, 3], lift: [8, 70], palette: [0x7cffd8, 0x9af0ff, 0xc8ffa8], per: 2 },
   // ---- Still Point: monoliths, arches, floating discs
   { place: STILL, parts: [{ geo: box(1, 1, 1), motion: "still" }], density: 0.1, size: [4, 9], height: [30, 120], minH: 4, palette: [0xf2f4f8, 0xc9ced8, 0x8a92a0] },
   { place: STILL, parts: [{ geo: new THREE.TorusGeometry(0.5, 0.05, 6, 16, Math.PI).translate(0, 0.5, 0), motion: "still", emissive: 0xffffff, emissiveIntensity: 0.1 }], density: 0.04, size: [50, 110], height: [50, 110], minH: 4, palette: [0xf2f4f8, 0xd8dce4] },

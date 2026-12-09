@@ -25,4 +25,9 @@ export const CONTRACTS: Contract[][] = [
   [],
 ];
 
+CONTRACTS.splice(8, 0,
+  [C("First Stroke", "One lap along the brush line.", "race", 0), C("Wet Ink", "Pick up and drop before it dries.", "courier", 0.3), C("Ghost Line", "Stay on the runner's trail.", "chase", 0.5), C("The Last Character", "The fastest line through the garden.", "race", 0.8)],
+  [C("Curtain Call", "Fly the light rings.", "hoops", 0), C("Hold the Glow", "Keep the aurora lit.", "defend", 0.3), C("Northern Duel", "A duel in the cold.", "duel", 0.55), C("Midnight Sun", "Rings, faster, through the glow.", "hoops", 0.85)],
+);
+
 export const contractReward = (n: number): number => 30 + 20 * n;

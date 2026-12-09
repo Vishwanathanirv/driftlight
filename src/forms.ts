@@ -339,6 +339,8 @@ export function buildForms(accent: THREE.Color): Forms {
   scarf.frustumCulled = false;
 
   let pop = 1;
+  /** The Ink Gardens and the Aurora Reach borrow a craft: the leaf skiff and the quill. The Still Point keeps its own. */
+  const srcOf = (k: number): number => (k === PLACE_COUNT - 1 ? 8 : k === 8 ? 1 : k === 9 ? 3 : k);
   const api: Forms = {
     group,
     pose,
@@ -350,8 +352,9 @@ export function buildForms(accent: THREE.Color): Forms {
       const k = Math.max(0, Math.min(PLACE_COUNT - 1, i));
       if (k === api.current) return;
       api.current = k;
-      forms.forEach((f, n) => (f.visible = n === k));
-      const [x, y, z, lean] = riderAt[k];
+      const src = srcOf(k);
+      forms.forEach((f, n) => (f.visible = n === src));
+      const [x, y, z, lean] = riderAt[src];
       rider.position.set(x, y, z);
       rider.rotation.x = lean - 1.0;
       pop = 0;
@@ -359,7 +362,7 @@ export function buildForms(accent: THREE.Color): Forms {
     animate(dt, time, step, speed01, boost, roll) {
       const k = api.current;
       if (k < 0) return;
-      anims[k](time, step, speed01, boost, roll);
+      anims[srcOf(k)](time, step, speed01, boost, roll);
       pop = Math.min(1, pop + dt / 0.7);
       pose.scale.setScalar(Math.max(0.05, outBack(pop)));
     },

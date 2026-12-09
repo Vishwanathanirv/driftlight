@@ -35,3 +35,8 @@ export const JOB_NAMES: Record<string, string> = {
   defend: "Hold the Light",
   duel: "Duel",
 };
+
+VERSES.splice(8, 0,
+  { genre: "Brush Run", mode: "hover", jobs: ["race", "courier", "chase"], hint: "One stroke. Do not lift." },
+  { genre: "Aurora Glide", mode: "glide", jobs: ["hoops", "defend", "duel"], hint: "Ride the light" },
+);

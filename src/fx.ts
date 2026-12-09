@@ -116,6 +116,7 @@ const WEATHER: Weather[] = [
   { fall: [1.2, 5.5, 0.8], color: 0xff8a3a, size: 1.5, alpha: 1.0, streak: 0 },
   { fall: [0, 0.3, 0], color: 0xffffff, size: 1.0, alpha: 0.7, streak: 0 },
 ];
+WEATHER.splice(8, 0, { fall: [0.3, -1.2, 0.2], color: 0xf4efe6, size: 1.2, alpha: 0.7, streak: 0 }, { fall: [0.4, -0.7, 0.3], color: 0xbfffe8, size: 1.2, alpha: 0.8, streak: 0 });
 
 const BOX = 220;
 /** Weather that wraps around the camera: soft motes in most places, rain in the neon city. All drawn by the GPU. */

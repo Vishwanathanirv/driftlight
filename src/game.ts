@@ -10,7 +10,7 @@ import type { Save } from "./save";
 import { buildKeeper, buildLandmark } from "./shapes";
 import { LORE } from "./story";
 
-export const NEED = [7, 7, 7, 7, 7, 7, 7, 7, 0];
+export const NEED = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 0];
 
 export interface Hooks {
   enter(i: number): void;

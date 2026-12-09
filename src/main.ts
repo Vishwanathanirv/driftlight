@@ -397,7 +397,7 @@ const hooks: Hooks = {
     focusOn(new THREE.Vector3(b.x, b.y + 80, b.z), 4.2);
     rig.shake = 0.5;
     window.setTimeout(() => draftBoon("Anchor held · choose a boon"), 5200);
-    ui.say([{ text: `The lantern of ${names(i)} burns again. ${CHAPTERS[i].held}` }, ...(game.litCount() === STILL ? [{ text: "All eight burn. The Still Point is open." }] : [])]);
+    ui.say([{ text: `The lantern of ${names(i)} burns again. ${CHAPTERS[i].held}` }, ...(game.litCount() === STILL ? [{ text: "Every lantern burns. The Still Point is open." }] : [])]);
     store(save);
   },
   ending() {
@@ -1489,6 +1489,7 @@ const SEA_COLORS: [number, number][] = [
   [0x3a0a02, 0xff6a1a],
   [0x20242c, 0x8a93a2],
 ];
+SEA_COLORS.splice(8, 0, [0x1c1c20, 0x8a8a92], [0x0f3a5a, 0x7ae8d0]);
 const waterC = SEA_COLORS.map(([a, b]) => ({ deep: new THREE.Color(a), shallow: new THREE.Color(b) }));
 function tintWater(ww: readonly number[]): void {
   const d = water.uniforms.uDeep.value as THREE.Color;

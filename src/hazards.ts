@@ -118,8 +118,12 @@ export class Hazards {
       [0xb8893a, 0x3a2208, 0.3],
       [0x120a28, 0xff2d9b, 0.9],
       [0xf4f4f8, 0x9aa8ff, 0.4],
+      [0x2a1410, 0xff6a1a, 0.6],
+      [0xe8e4dc, 0xff3b30, 0.5],
+      [0xcfeeff, 0x5cffc8, 0.55],
+      [0xf4f4f8, 0xffffff, 0.3],
     ];
-    const [c, e, i] = set[place];
+    const [c, e, i] = set[Math.min(place, set.length - 1)];
     return new THREE.MeshStandardMaterial({ color: c, emissive: e, emissiveIntensity: i, flatShading: true, roughness: 0.6 });
   }
 
