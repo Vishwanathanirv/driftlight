@@ -7,7 +7,7 @@ export const MOOD = [
   { key: 3, pad: 0.7, bass: 0.5, drums: 0.3, arp: 0.8, lead: 0.5 },
   { key: -5, pad: 0.6, bass: 0.4, drums: 0.1, arp: 0.4, lead: 0.8 },
   { key: 2, pad: 0.6, bass: 0.8, drums: 0.6, arp: 0.6, lead: 0.3 },
-  { key: 5, pad: 0.8, bass: 1.0, drums: 0.9, arp: 0.9, lead: 0.6 },
+  { key: 5, pad: 0.8, bass: 0.85, drums: 0.75, arp: 0.85, lead: 0.6 },
   { key: -7, pad: 1.0, bass: 0.5, drums: 0.05, arp: 0.55, lead: 0.9 },
   { key: -9, pad: 0.7, bass: 1.0, drums: 1.0, arp: 0.4, lead: 0.7 },
   { key: 0, pad: 1.0, bass: 0.3, drums: 0.0, arp: 0.2, lead: 1.0 },

@@ -12,7 +12,7 @@ One seed per journey picks, for each world:
 - the cuts the camera director makes (12 cameras)
 - the craft's livery
 
-Nine crafts, one per place: paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, space shuttle, dragon, lantern orb. The Slow Orbit has low gravity under a black sky; the Ember Spine is a dragon ridge with lava lakes. The journal lists every world with a Travel button.
+Eleven crafts, one per place: paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, space shuttle, dragon, ink gull, light sled, lantern orb. The Slow Orbit has low gravity under a black sky; the Ember Spine is a dragon ridge with lava lakes. The journal shows every world and your progress; portals are the only way between them.
 
 ## Verses
 
