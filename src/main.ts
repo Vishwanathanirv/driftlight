@@ -130,7 +130,7 @@ const echoBody = new THREE.Group();
 // ---------------------------------------------------------------- guardians, coins, the shop
 const guardian = new Guardian();
 const coins = new Coins();
-scene.add(guardian.group, coins.group);
+scene.add(guardian.group, guardian.ring, coins.group);
 let guardWorld = -1;
 const GUARD_NAMES = ["Fold-Wraith", "Wick-Eater", "Glass Choir", "Margin Beast", "Clockwork Tyrant", "Static Saint", "Well-Warden", "Cinder Wyrm", "Blot", "Aurora Shade", "Twin-Sun Mirage", "Bell Ringer", "Stillness"];
 function defeatGuardian(): void {
@@ -160,13 +160,20 @@ function updateGuardian(dt: number): void {
     if ((b.x - craft.pos.x) ** 2 + (b.z - craft.pos.z) ** 2 < 1100 * 1100) {
       guardWorld = pi;
       guardian.spawn(b.x, b.y, b.z, new THREE.Color(PLACES[pi].accent));
-      ui.toast(`${GUARD_NAMES[pi] ?? "A Guardian"} wakes · F fires`, 3600);
+      ui.toast(`${GUARD_NAMES[pi] ?? "A Guardian"} wakes · fly through the lit ring`, 3600);
     }
   }
   if (!guardian.active) return;
   guardian.update(dt, craft, time, (x, y, z) => hazards.summon(x, y, z));
   ui.setBoss(GUARD_NAMES[guardWorld] ?? "Guardian", guardian.hp / 12);
   if (invulnT <= 0 && guardian.touches(craft)) hurt("mine", guardian.pos.x, guardian.pos.z);
+  if (guardian.weave(craft)) {
+    bursts.burst(guardian.pos.x, guardian.pos.y, guardian.pos.z, 18, 30, new THREE.Color(0xffd08a));
+    sound.crack();
+    buzz(18);
+    if (guardian.hit() || (opts.assist && guardian.active && guardian.hit())) defeatGuardian();
+    else ui.toast("Ring taken", 600);
+  }
 }
 function updateCoins(dt: number): void {
   const live = playing && !dead && !walker.on && !warp.active && !journalOpen;
@@ -857,14 +864,6 @@ function breathe(): void {
   for (let i = 0; i < 10; i++) {
     const s = 160 + Math.random() * 60;
     bursts.spawn(craft.pos.x + craft.fwd.x * 6, craft.pos.y + craft.fwd.y * 6 - 0.6, craft.pos.z + craft.fwd.z * 6, craft.fwd.x * s, craft.fwd.y * s, craft.fwd.z * s, 0.35, 2.2, tmpColor.set(PLACES[dominant(w)].accent));
-  }
-  if (guardian.inSights(craft)) {
-    bursts.burst(guardian.pos.x, guardian.pos.y, guardian.pos.z, 14, 26, new THREE.Color(0xffd08a));
-    sound.crack();
-    buzz(18);
-    const down = guardian.hit() || (opts.assist && guardian.active && guardian.hit());
-    if (down) defeatGuardian();
-    else ui.toast("Hit", 500);
   }
   const n = hazards.shoot(craft);
   if (n > 0) {
@@ -1866,7 +1865,7 @@ function objective(pi: number): string {
   if (save.got[pi] < NEED[pi]) return `Sparks · ${NEED[pi] - save.got[pi]} to go`;
   if (!save.gates[pi]) return "Fly the lit rings";
   if (!save.keeper[pi]) return "Find the keeper";
-  if (!save.deeds.includes(`g:${pi}`)) return "Shoot the Guardian · F";
+  if (!save.deeds.includes(`g:${pi}`)) return "Fly through the Guardian's ring";
   return "Fly to the lantern";
 }
 

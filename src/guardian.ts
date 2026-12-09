@@ -19,6 +19,10 @@ export class Guardian {
   private core: THREE.Mesh;
   private halo: THREE.Mesh;
   private mat: THREE.MeshStandardMaterial;
+  /** The lit ring: fly through it to hurt the Guardian. It moves when it is not taken in time. */
+  readonly ring: THREE.Mesh;
+  private ringT = 0;
+  private ringN = 0;
 
   constructor() {
     this.mat = new THREE.MeshStandardMaterial({ color: 0x1a1020, emissive: 0xff4d6d, emissiveIntensity: 0.9, flatShading: true, roughness: 0.5 });
@@ -33,6 +37,8 @@ export class Guardian {
       s.rotation.y = -a;
       this.group.add(s);
     }
+    this.ring = new THREE.Mesh(new THREE.TorusGeometry(22, 2.2, 8, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+    this.ring.visible = false;
     this.group.visible = false;
   }
 
@@ -53,11 +59,35 @@ export class Guardian {
     (this.halo.material as THREE.MeshBasicMaterial).color.copy(accent).lerp(new THREE.Color(1, 1, 1), 0.5);
     this.group.visible = true;
     this.group.position.copy(this.pos);
+    (this.ring.material as THREE.MeshBasicMaterial).color.copy(accent).lerp(new THREE.Color(1, 1, 1), 0.35);
+    this.placeRing();
+  }
+
+  /** Puts the ring somewhere new around the Guardian, higher and wider as it weakens. */
+  private placeRing(): void {
+    const a = this.ringN * 2.4 + this.t * 0.7;
+    const r = 130 + ((this.ringN * 53) % 110);
+    this.ring.position.set(this.home.x + Math.cos(a) * r, this.home.y + ((this.ringN * 37) % 90) - 40, this.home.z + Math.sin(a) * r);
+    this.ring.lookAt(this.home.x, this.ring.position.y, this.home.z);
+    this.ring.visible = true;
+    this.ringT = 13;
+    this.ringN++;
+  }
+
+  /** True the moment the craft flies through the lit ring. */
+  weave(craft: Craft): boolean {
+    if (!this.active) return false;
+    if (this.ring.position.distanceTo(craft.pos) < 26) {
+      this.placeRing();
+      return true;
+    }
+    return false;
   }
 
   reset(): void {
     this.active = false;
     this.group.visible = false;
+    this.ring.visible = false;
   }
 
   /** `summon` throws a mine from the Guardian's position. */
@@ -71,6 +101,9 @@ export class Guardian {
     this.core.rotation.y = time * 1.2;
     this.halo.rotation.x = time * 0.8;
     this.halo.rotation.y = time * 0.5;
+    this.ringT -= dt;
+    if (this.ringT <= 0) this.placeRing();
+    this.ring.scale.setScalar(1 + 0.08 * Math.sin(time * 5));
     this.flash = Math.max(0, this.flash - dt * 3.5);
     this.mat.emissiveIntensity = 0.9 + this.flash * 2.4 + ph * 0.25;
     this.group.scale.setScalar(1 + this.flash * 0.12);
@@ -105,6 +138,7 @@ export class Guardian {
     if (this.hp === 0) {
       this.active = false;
       this.group.visible = false;
+      this.ring.visible = false;
       return true;
     }
     return false;
