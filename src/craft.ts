@@ -423,7 +423,7 @@ export class Rig {
     }
     this.cam.position.set(this.px.step(this.tgt.x, dt, t), this.py.step(this.tgt.y, dt, t), this.pz.step(this.tgt.z, dt, t));
     this.shakeT += dt * 37;
-    const sh = (this.reduced ? 0 : this.shake) * (Math.sin(this.shakeT) + Math.sin(this.shakeT * 1.7 + 2)) * 0.25;
+    const sh = (this.reduced ? 0 : this.shake * (((window as unknown as { ccCalm?: { on: boolean } }).ccCalm?.on) ? 0.5 : 1)) * (Math.sin(this.shakeT) + Math.sin(this.shakeT * 1.7 + 2)) * 0.25;
     this.cam.position.y += sh;
     // The lens never goes under the land.
     const camFloor = Math.max(groundHeight(this.cam.position.x, this.cam.position.z), SEA) + 3;
