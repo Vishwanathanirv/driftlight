@@ -129,7 +129,7 @@ export class UI {
     db.textContent = "Daily";
     db.addEventListener("click", () => h.begin(true, true));
     tb.append(db);
-    $("#tsmall").innerHTML = "Lean with A D or the arrow keys, climb and dive with W S.<br>Space gusts. Shift slows. C changes camera. J opens the journal.<br>Each world plays its own genre. Portals cross between worlds. Beams offer jobs. F fires. R rewinds time. Buildings are solid. Smash things and the Wardens come. One hit and it is over. On a phone: drag to steer.";
+    $("#tsmall").innerHTML = "A D or arrows steer · W S climb and dive · Space gust · C camera · J journal · R rewind";
     for (let i = 0; i < STILL; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());
@@ -490,7 +490,7 @@ export class UI {
     const sealed = (i: number): boolean => i === PLACE_COUNT - 1 && !save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);
     const lit = save.lit.slice(0, STILL).filter(Boolean).length;
     const found = save.found.length;
-    const tabs = ["Worlds", "Mission", "Loadout", "Codex", "Marks", "Guide"];
+    const tabs = ["Worlds", "Mission", "Loadout", "Codex", "Guide"];
     const rank = Math.min(9, Math.floor((lit * 2 + save.done / 3 + save.marks.length / 4) / 2));
     const ranks = ["Drifter", "Courier", "Runner", "Seamrunner", "Stitcher", "Warden-proof", "Anchor", "Lightbearer", "Keystone", "Mythic"];
     let body = "";
@@ -521,7 +521,7 @@ export class UI {
         const n = LORE[i].landmarks.filter((_, k) => save.found.includes(`${i}:${k}`)).length;
         return `<details style="--ac:${p.accent}"><summary>${p.name.replace(/^The /, "")}<span>${n}/${LORE[i].landmarks.length}</span></summary><ul>${got || "<li class='no'>Fly close to things to learn their story.</li>"}</ul></details>`;
       }).join("")}</div>`;
-    } else if (this.jTab === 4) {
+    } else if (this.jTab === 99) {
       body = `<div class="jmk">${MARKS.map((m) => (save.marks.includes(m.id) ? `<div class="got"><b>${m.name}</b><small>${m.text}</small></div>` : `<div><b>?</b><small>Not earned</small></div>`)).join("")}</div><div class="jmedals">${Object.entries(JOB_NAMES).map(([id, n]) => `<div><b>${n}</b><span>${["—", "Bronze", "Silver", "Gold"][save.medals[id] ?? 0]}</span></div>`).join("")}</div>`;
     } else {
       body = `<div class="jshop jguide">${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div>`;

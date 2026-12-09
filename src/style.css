@@ -342,3 +342,6 @@ button { font: inherit; color: inherit; }
 .dcard b { font: 800 17px / 1.15 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
 .dcard small { font: 400 13px / 1.4 var(--sans); color: var(--soft); }
 .dcard span { font: 700 10px / 1 var(--sans); letter-spacing: 0.24em; text-transform: uppercase; color: var(--ac); }
+
+/* Pruned: the gig list lives in the journal, not over the picture. */
+.gigs { display: none !important; }

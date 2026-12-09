@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { CAMERAS, Craft, Rig, type CamMode, type Input } from "./craft";
+import { Craft, Rig, type CamMode, type Input } from "./craft";
 import { buildForms } from "./forms";
 import { Events, type Ctx } from "./events";
 import { Missions, gigText } from "./missions";
@@ -125,7 +125,7 @@ setWorldSeed(save.seed);
 let game = new Game(save, bursts);
 scene.add(game.group);
 let variants: Variant[] = variantsFor(save.seed);
-let camAuto = save.cam === "director";
+let camAuto = false;
 let cutT = 9;
 let wasBoost = false;
 let lastEv: string | null = null;
@@ -287,9 +287,11 @@ canvas.addEventListener("pointerup", release);
 canvas.addEventListener("pointercancel", release);
 canvas.addEventListener("lostpointercapture", release);
 
+/** The five views worth having. The cinematic director and the odd angles are gone. */
+const CHOICE_CAMS: CamMode[] = ["chase", "wide", "low", "cockpit", "top"];
 function cycleCam(): void {
-  const order = [...CAMERAS, "director"];
-  const i = camAuto ? order.length - 1 : CAMERAS.indexOf(rig.mode);
+  const order: string[] = [...CHOICE_CAMS];
+  const i = camAuto ? -1 : order.indexOf(rig.mode);
   const n = order[(i + 1) % order.length];
   camAuto = n === "director";
   if (!camAuto) rig.mode = n as CamMode;
@@ -1012,8 +1014,8 @@ function begin(cont: boolean, daily = false): void {
   applyUpgrades();
   aegis = 1;
   anchor = null;
-  camAuto = save.cam === "director";
-  rig.mode = CAMERAS.includes(save.cam as CamMode) ? (save.cam as CamMode) : "chase";
+  camAuto = false;
+  rig.mode = CHOICE_CAMS.includes(save.cam as CamMode) ? (save.cam as CamMode) : "chase";
   cutT = 4;
   barsT = 3;
   rig.snap();
