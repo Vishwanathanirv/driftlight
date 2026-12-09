@@ -21,7 +21,7 @@ import { Env } from "./env";
 import { Post } from "./post";
 import { Terrain, makeWater } from "./terrain";
 import { Ambient, Bursts } from "./fx";
-import { PLACES, PLACE_COUNT, SEA, STILL, WORLD_R, dominant, groundHeight, weights } from "./places";
+import { PLACES, PLACE_COUNT, SEA, STILL, WORLD_R, dominant, groundHeight, setWorldSeed, weights } from "./places";
 import { Mech, DEST } from "./mech";
 import { Props, clock } from "./props";
 import { Game, NEED, type Hooks } from "./game";
@@ -103,6 +103,7 @@ let nearD = Infinity;
 let save: Save = load();
 const sound = new Sound();
 sound.enabled = save.sound;
+setWorldSeed(save.seed);
 let game = new Game(save, bursts);
 scene.add(game.group);
 let variants: Variant[] = variantsFor(save.seed);
@@ -1005,9 +1006,27 @@ function begin(cont: boolean, daily = false): void {
   store(save);
 }
 
+function reseat(): void {
+  for (const g of gates) {
+    g.y = Math.max(groundHeight(g.x, g.z), 0) + 95;
+    g.portal.group.position.y = g.y;
+  }
+  for (const q of quests) {
+    const b = beaconPos(q.i);
+    const qx = b.x + Math.cos(4.0) * 260;
+    const qz = b.z + Math.sin(4.0) * 260;
+    q.y = Math.max(groundHeight(qx, qz), 0) + 60;
+    q.mesh.position.y = q.y;
+  }
+}
+
 function rebuildGame(): Game {
   scene.remove(game.group);
   disposeTree(game.group);
+  setWorldSeed(save.seed);
+  terrain.invalidate();
+  reseat();
+  props.update(craft.pos.x, craft.pos.z, 900, true);
   variants = variantsFor(save.seed);
   curLens = variants[0].lens;
   lensK = 1;
@@ -1129,8 +1148,7 @@ function frameBody(now: number): void {
   time += dt;
   if (warp.active) {
     warp.frame(dt);
-    ui.tick(dt);
-    return;
+    invulnT = Math.max(invulnT, 0.4);
   }
   weights(craft.pos.x, craft.pos.z, w);
   const pi = dominant(w);
@@ -1427,7 +1445,7 @@ function frameBody(now: number): void {
   coach(dt);
   if (ending) updateEnding(dt);
   flashV = Math.max(0, flashV - dt * 1.4);
-  post.render(scene, rig.cam, time, env.style, { flash: flashV, fade: fadeV });
+  post.render(scene, rig.cam, time, env.style, { flash: flashV, fade: fadeV, swirl: warp.swirl, wash: warp.wash, washK: warp.washK });
 }
 
 const tmpColor = new THREE.Color();

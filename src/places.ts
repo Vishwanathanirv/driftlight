@@ -291,7 +291,24 @@ const terrace = (n: number, steps: number, round: number): number => {
 };
 
 /** The height of one place's own ground. */
+/** Every journey has its own land: the same worlds, laid out differently, from one seed. */
+export const worldSeed = { ox: 0, oz: 0, salt: 0 };
+export function setWorldSeed(seed: number): void {
+  let a = (seed ^ 0x9e3779b9) >>> 0;
+  const next = (): number => {
+    a = (Math.imul(a ^ (a >>> 15), 2246822507) + 0x6d2b79f5) >>> 0;
+    return a / 4294967296;
+  };
+  worldSeed.ox = Math.floor(next() * 60000) - 30000;
+  worldSeed.oz = Math.floor(next() * 60000) - 30000;
+  worldSeed.salt = Math.floor(next() * 90000) + 1;
+}
+
 export function placeHeight(i: number, x: number, z: number): number {
+  return placeHeightRaw(i, x + worldSeed.ox, z + worldSeed.oz);
+}
+
+function placeHeightRaw(i: number, x: number, z: number): number {
   switch (i) {
     case 0:
       return terrace(fbm(x / 650, z / 650, 4, 3), 7, 0.45) * 9.5 - 15;

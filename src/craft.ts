@@ -143,15 +143,18 @@ export class Craft {
     this.yawRate = (-72 * Math.tan(this.roll)) / Math.max(this.speed, V_MIN);
     this.yaw -= this.yawRate * dt;
     // Pitch: input sets a rate that is eased in. A banked turn loses lift, so the nose sinks; near stall speed it drops by itself.
+    const agl = this.pos.y - Math.max(groundHeight(this.pos.x, this.pos.z), SEA);
+    const thin = clamp((agl - 300) / 320, 0, 1);
     const load = 1 / Math.max(0.5, Math.cos(this.roll));
     const lowV = clamp(1 - this.speed / (V_MIN * 1.3), 0, 1);
     const authority = clamp(0.55 + 0.45 * (this.speed / cruise), 0.55, 1.1);
-    const rateWant = inp.pitch * 1.1 * authority - (load - 1) * 0.5 - lowV * lowV * 3.2 + (Math.abs(inp.pitch) > 0.01 ? 0 : (-0.07 - this.pitch) * 0.9);
+    const rateWant = inp.pitch * 1.1 * authority - (load - 1) * 0.5 - lowV * lowV * 3.2 - thin * thin * 0.6 + (Math.abs(inp.pitch) > 0.01 ? 0 : (-0.07 - this.pitch) * 0.9);
     this.pitchV += (rateWant - this.pitchV) * (1 - Math.exp(-dt * 7));
     this.pitch = clamp(this.pitch + this.pitchV * dt, -1.15, 0.95);
     // Speed: gravity along the flight path, drag that grows with the square of speed (and with load in a turn), thrust that holds the cruise.
     const ratio = this.speed / cruise;
-    let dv = -Math.sin(this.pitch) * 46 * air.pull + 22 * (1 - ratio * ratio * load * load);
+    // Thin air: above about 300 m over the ground there is less to push against. Thrust and control fade, so the climb always ends.
+    let dv = -Math.sin(this.pitch) * 46 * air.pull + 22 * (1 - thin * 0.7) * (1 - ratio * ratio * load * load);
     if (inp.boost && this.gust > 0.02) {
       dv += 70;
       this.gust = Math.max(0, this.gust - dt * 0.22);

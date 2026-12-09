@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { PLACES, PLACE_COUNT, SEA, STILL, groundHeight, weights } from "./places";
+import { PLACES, PLACE_COUNT, SEA, STILL, groundHeight, weights, worldSeed } from "./places";
 import { hash2, lerp } from "./math";
 
 type MotionKind = "stop" | "sway" | "tick" | "wobble" | "glitch" | "breathe" | "still" | "piston";
@@ -333,10 +333,10 @@ export class Props {
           if (wp < 0.08) continue;
           const per = d.per ?? 1;
           for (let k = 0; k < per; k++) {
-            if (hash2(cx, cz, di * 31 + k * 7 + 1) > d.density * wp * wp) continue;
+            if (hash2(cx + worldSeed.salt, cz, di * 31 + k * 7 + 1) > d.density * wp * wp) continue;
             if (b.count >= b.cap) break;
-            const jx = d.grid ? 0 : (hash2(cx, cz, di * 31 + k * 7 + 2) - 0.5) * cell;
-            const jz = d.grid ? 0 : (hash2(cx, cz, di * 31 + k * 7 + 3) - 0.5) * cell;
+            const jx = d.grid ? 0 : (hash2(cx + worldSeed.salt, cz, di * 31 + k * 7 + 2) - 0.5) * cell;
+            const jz = d.grid ? 0 : (hash2(cx + worldSeed.salt, cz, di * 31 + k * 7 + 3) - 0.5) * cell;
             const px = ccx + jx;
             const pz = ccz + jz;
             const key = ((cx * 73856093) ^ (cz * 19349663) ^ ((di * 31 + k) * 83492791)) | 0;
@@ -345,9 +345,9 @@ export class Props {
             if (d.minH !== undefined && gh < d.minH) continue;
             if (d.maxH !== undefined && gh > d.maxH) continue;
             if (!d.water && gh < SEA + 0.3 && d.minH === undefined) continue;
-            const r1 = hash2(cx, cz, di * 31 + k * 7 + 4);
-            const r2 = hash2(cx, cz, di * 31 + k * 7 + 5);
-            const r3 = hash2(cx, cz, di * 31 + k * 7 + 6);
+            const r1 = hash2(cx + worldSeed.salt, cz, di * 31 + k * 7 + 4);
+            const r2 = hash2(cx + worldSeed.salt, cz, di * 31 + k * 7 + 5);
+            const r3 = hash2(cx + worldSeed.salt, cz, di * 31 + k * 7 + 6);
             const sz = lerp(d.size[0], d.size[1], r1 * r1);
             const ht = lerp(d.height[0], d.height[1], r2);
             const lift = d.lift ? lerp(d.lift[0], d.lift[1], r3) : 0;

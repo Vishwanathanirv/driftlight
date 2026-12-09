@@ -124,6 +124,15 @@ export class Terrain {
     }
   }
 
+  /** Forget every chunk: the land changed under them. */
+  invalidate(): void {
+    for (const c of this.chunks) c.mesh.visible = false;
+    this.index.clear();
+    this.queue = [];
+    this.lastCx = Infinity;
+    this.lastCz = Infinity;
+  }
+
   /** Builds everything around a point at once (the first frame). */
   prime(px: number, pz: number): void {
     this.update(px, pz, 9999);

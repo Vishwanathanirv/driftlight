@@ -169,14 +169,15 @@ export class Hazards {
     return { kind, obj, x, y, z, r, top: 0, yaw: 0, t: 0, life: 1e9, spin: 0, cx: x, cz: z, rad: 0, mats };
   }
 
-  private spawn(c: Craft, place: number): void {
+  private spawn(c: Craft, place: number, high = 0): void {
     const bias = Math.random() < 0.6 ? 0.14 : 0.55;
     const a = c.yaw + rnd(-bias, bias);
     const d = rnd(620, 980);
     const x = c.pos.x + Math.sin(a) * d;
     const z = c.pos.z + Math.cos(a) * d;
     const g = gnd(x, z);
-    const roll = Math.random();
+    // The higher you fly, the more the sky fights back: spikes and hunters at your altitude.
+    const roll = high > 0 && Math.random() < 0.4 + 0.5 * high ? 0.5 + Math.random() * 0.45 : Math.random();
     if (roll < 0.42) {
       const hgt = rnd(80, 170);
       const mat = this.spireMat(place);
@@ -234,8 +235,9 @@ export class Hazards {
   update(dt: number, c: Craft, time: number, place: number, calm: boolean, rate: number): Hit | null {
     this.tryT -= dt;
     if (this.tryT <= 0) {
-      this.tryT = (place === STILL ? 3.4 : 1.8) / Math.max(0.2, rate);
-      if (!calm && this.list.filter((h) => h.kind !== "mine").length < 14) this.spawn(c, place);
+      const high = Math.min(1, Math.max(0, (c.pos.y - gnd(c.pos.x, c.pos.z) - 160) / 260));
+      this.tryT = ((place === STILL ? 3.4 : 1.8) * (1 - 0.55 * high)) / Math.max(0.2, rate);
+      if (!calm && this.list.filter((h) => h.kind !== "mine").length < 14) this.spawn(c, place, high);
     }
     let hit: Hit | null = null;
     for (let i = this.list.length - 1; i >= 0; i--) {
