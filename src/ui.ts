@@ -304,15 +304,24 @@ export class UI {
 
   setMarkers(ms: Marker[]): void {
     const seen = new Set<string>();
+    // One word at a time: the Destination, else the next thing to do. Every other marker is a dot.
+    const top = ms.find((m) => m.label === "Destination") ?? ms.find((m) => m.hot) ?? ms[0];
     for (const m of ms) {
       seen.add(m.label);
       let el = this.markers.get(m.label);
       if (!el) {
         el = document.createElement("span");
         el.className = "mk";
-        el.textContent = `${MARK_ICON[m.label] ?? "\u25C6"} ${m.label}`;
         this.compass.append(el);
         this.markers.set(m.label, el);
+      }
+      const isTop = m === top;
+      const mode = isTop ? "top" : "dot";
+      if (el.dataset.mode !== mode) {
+        el.dataset.mode = mode;
+        el.textContent = isTop ? `${MARK_ICON[m.label] ?? "\u25C6"} ${m.label}` : "";
+        el.classList.toggle("dot", !isTop);
+        el.title = m.label;
       }
       const a = Math.atan2(Math.sin(m.bearing), Math.cos(m.bearing));
       const off = Math.abs(a) > Math.PI / 2;
@@ -324,22 +333,6 @@ export class UI {
     for (const [k, el] of this.markers) if (!seen.has(k)) {
       el.remove();
       this.markers.delete(k);
-    }
-    this.spread();
-  }
-
-  /** Labels closer than 24px (or than their own width) step down a row so they never overlap. */
-  private spread(): void {
-    const w = this.compass.clientWidth || 1;
-    const items = [...this.markers.values()]
-      .map((el) => ({ el, x: (parseFloat(el.style.left) / 100) * w, half: el.offsetWidth / 2 }))
-      .sort((a, b) => a.x - b.x);
-    const rows: { x: number; half: number }[][] = [];
-    for (const it of items) {
-      let r = 0;
-      while ((rows[r] ?? []).some((p) => Math.abs(p.x - it.x) < Math.max(24, p.half + it.half + 6))) r++;
-      (rows[r] ??= []).push(it);
-      it.el.style.bottom = `${5 - 17 * r}px`;
     }
   }
 

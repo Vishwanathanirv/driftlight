@@ -401,3 +401,8 @@ body.big .journal { zoom: 1.15; }
 .mk { background: rgba(15, 18, 25, 0.55); padding: 3px 9px; border-radius: 999px; }
 .mk.off { opacity: 0.75; }
 .card { background: rgba(11, 15, 20, 0.78); }
+
+/* Compass: one text label, every other marker a 6px dot inside the bar. */
+.mk.dot { width: 6px; height: 6px; padding: 0; bottom: 11px; border-radius: 50%; background: #ffd86b; box-shadow: 0 0 0 1px rgba(15, 18, 25, 0.7); }
+.mk.dot.hot { background: #fff; }
+.mk.dot.off { opacity: 0.6; }
