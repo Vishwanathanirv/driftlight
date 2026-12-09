@@ -40,7 +40,7 @@ export interface Marker {
   hot?: boolean;
 }
 
-const lineTime = (t: string): number => 2.0 + 0.3 * t.split(/\s+/).length;
+const lineTime = (t: string): number => 1.4 + 0.22 * t.split(/\s+/).length;
 
 /** All the words and panels. Each place gets its own way of showing a title or a find. */
 export class UI {

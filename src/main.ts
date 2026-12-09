@@ -582,8 +582,6 @@ const hooks: Hooks = {
   keeper(i) {
     talkPlace = i;
     const kp = LORE[i].keeper;
-    const kg = game.keeperWorldPos(i);
-    if (kg) focusOn(kg, 60);
     ui.say([...kp.lines.map((t) => ({ who: kp.name, text: t })), { who: kp.name, text: kp.ask }], () => ui.ask(kp.replies));
   },
   lit(i) {
@@ -591,9 +589,7 @@ const hooks: Hooks = {
     flashV = 0.6;
     ui.setLit(save.lit);
     env.glow = game.litCount() / STILL;
-    const b = beaconPos(i);
-    focusOn(new THREE.Vector3(b.x, b.y + 80, b.z), 4.2);
-    rig.shake = 0.5;
+    rig.shake = 0.2;
     window.setTimeout(() => draftBoon("Anchor held · choose a boon"), 5200);
     ui.say([{ text: `The lantern of ${names(i)} burns again. ${CHAPTERS[i].held}` }, ...(game.litCount() === STILL ? [{ text: "Every lantern burns. The Still Point is open." }] : [])]);
     store(save);
@@ -1475,7 +1471,7 @@ function frameBody(now: number): void {
   hurtLock = Math.max(0, hurtLock - dt);
   if (!paused && rewinding <= 0) {
     if (walker.on) walk(dt);
-    else craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
+    else if (!(playing && (game.talking || ui.speaking))) craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
     if (playing) {
       pulseCool -= dt;
       mech.update(dt, craft, w, time, walker.on, save.deeds, pi);
@@ -1507,7 +1503,7 @@ function frameBody(now: number): void {
       if (craft.pos.y - Math.max(craft.contact.ground, 0) < 26) lowAcc += dt;
       if (flyAcc > 0.25) (missions.notify("fly", flyAcc), (flyAcc = 0));
       if (lowAcc > 1) (missions.notify("low", lowAcc), (lowAcc = 0));
-      const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending, 0.85 + 0.1 * game.litCount());
+      const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending || ui.speaking, 0.85 + 0.1 * game.litCount());
       if (hit) hurt(hit.kind, hit.x, hit.z);
       nearD = Math.min(hazards.nearestAhead(craft), props.solidAhead(craft.pos.x, craft.pos.y, craft.pos.z, Math.sin(craft.yaw), Math.cos(craft.yaw), 90 + craft.speed * 2.2));
       if (nearD < 230 && alertT <= 0) {
@@ -1609,7 +1605,10 @@ function frameBody(now: number): void {
   es.tint[1] *= 1 - events.fx.red * 0.35;
   es.tint[2] *= 1 - events.fx.red * 0.4;
   rig.shake = Math.max(rig.shake, events.fx.shake);
-  if (playing && camAuto && !paused) {
+  // A conversation holds everything still: the craft waits, the camera stays where it is, nothing can touch you.
+  const hush = playing && (game.talking || ui.speaking);
+  if (hush) invulnT = Math.max(invulnT, 0.4);
+  if (playing && camAuto && !paused && !hush) {
     cutT -= dt;
     const ev = events.active;
     if (ev !== lastEv) {
