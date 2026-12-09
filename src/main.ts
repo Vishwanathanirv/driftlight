@@ -217,6 +217,7 @@ window.addEventListener("keydown", (e) => {
   }
   if (!playing) return;
   if (e.code === "KeyC") cycleCam();
+  else if (e.code === "KeyL") cycleLens();
   else if (e.code === "KeyJ" || e.code === "Tab") {
     e.preventDefault();
     toggleJournal(!journalOpen);
@@ -289,6 +290,12 @@ canvas.addEventListener("lostpointercapture", release);
 
 /** The five views worth having. The cinematic director and the odd angles are gone. */
 const CHOICE_CAMS: CamMode[] = ["chase", "wide", "low", "cockpit", "top"];
+/** L: step through every art style, then back to the random one each world draws. */
+let lensForce = -1;
+function cycleLens(): void {
+  lensForce = lensForce + 1 >= LENSES.length ? -1 : lensForce + 1;
+  ui.toast(lensForce < 0 ? "Style · random" : `Style · ${LENSES[lensForce].name}`, 1600);
+}
 function cycleCam(): void {
   const order: string[] = [...CHOICE_CAMS];
   const i = camAuto ? -1 : order.indexOf(rig.mode);
@@ -1343,7 +1350,7 @@ function frameBody(now: number): void {
   props.update(craft.pos.x, craft.pos.z, Math.min(1000, env.fog.far * 0.8));
   env.update(w, time, craft.pos);
   // The director: a lens per world that fades as you cross over, and cuts between cameras.
-  const want = variants[pi].lens;
+  const want = lensForce >= 0 ? lensForce : variants[pi].lens;
   if (want !== curLens) {
     lensK -= dt * 1.4;
     if (lensK <= 0) {

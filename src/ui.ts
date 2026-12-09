@@ -129,7 +129,7 @@ export class UI {
     db.textContent = "Daily";
     db.addEventListener("click", () => h.begin(true, true));
     tb.append(db);
-    $("#tsmall").innerHTML = "A D or arrows steer · W S climb and dive · Space gust · C camera · J journal · R rewind";
+    $("#tsmall").innerHTML = "A D or arrows steer · W S climb and dive · Space gust · C camera · L art style · J journal · R rewind";
     for (let i = 0; i < STILL; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
     $("#b-snd").addEventListener("click", () => h.sound());

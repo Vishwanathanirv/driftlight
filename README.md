@@ -129,7 +129,7 @@ A generative night-drive score: slow minor chords, a dry bass, half-time drums, 
 
 - A D or arrows: lean. W S: climb and dive.
 - Space: gust. Shift: slow.
-- C: camera (chase, wide, low, cockpit, top). J: journal. M: sound. I: invert.
+- C: camera (chase, wide, low, cockpit, top). L: art style (random per world by default, or any of 33). J: journal. M: sound. I: invert.
 - Touch: drag to steer, second finger gusts.
 
 ## Develop
