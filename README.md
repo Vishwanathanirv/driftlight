@@ -26,6 +26,8 @@ Every world plays its own genre. Cross a border and the handling changes.
 | Salt Library | Stealth | Heist: three tomes, F throws a decoy that draws the lights |
 | Clockwork Dunes | Escape | Run: outpace the Colossus to the green light |
 | Neon Canals | Courier | Delivery: pick up, two drops, clock resets |
+| Ink Gardens | Brush Run | Race one stroke through pale hills |
+| Aurora Reach | Aurora Glide | Ride the light |
 | Still Point | Free roam | Sky Course |
 
 Jobs start when you fly into a contact beam. They play in the world, with no separate screens. A failed job costs the job. Lethal things end the run.
