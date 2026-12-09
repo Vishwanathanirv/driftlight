@@ -70,6 +70,13 @@ void main(){
   col.r = texture2D(tScene, uv + c*ca).r;
   col.g = texture2D(tScene, uv).g;
   col.b = texture2D(tScene, uv - c*ca).b;
+  // Crispness: an unsharp mask so edges stay clean under every art style (not on chunky pixel styles).
+  if (uPixel < 1.01) {
+    vec2 tx = 1.0 / uRes;
+    vec3 nb = (texture2D(tScene, uv + vec2(tx.x, 0.0)).rgb + texture2D(tScene, uv - vec2(tx.x, 0.0)).rgb + texture2D(tScene, uv + vec2(0.0, tx.y)).rgb + texture2D(tScene, uv - vec2(0.0, tx.y)).rgb) * 0.25;
+    col += (col - nb) * 0.6;
+    col = max(col, 0.0);
+  }
   if (uOutline > 0.001) {
     vec2 px = (uPixel > 1.01 ? uPixel : 1.0) / uRes;
     float d0 = lin(texture2D(tDepth, uv).r);

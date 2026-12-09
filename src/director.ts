@@ -85,6 +85,12 @@ export function applyLens(s: Style, lens: Lens, k: number, pulse: number): void 
   for (const key in set) style[key] = style[key] * (1 - m) + set[key] * m;
   if (lens.tint) for (let i = 0; i < 3; i++) s.tint[i] = s.tint[i] * (1 - m) + lens.tint[i] * m;
   if (lens.beat) s.bloom += pulse * 0.35 * m;
+  // Every style stays sharp and readable: no heavy wobble, noise, tear or colour fringe, and no pixels bigger than four.
+  s.boil = Math.min(s.boil, 0.3);
+  s.grain = Math.min(s.grain, 0.06);
+  s.glitch = Math.min(s.glitch, 0.06);
+  s.chroma = Math.min(s.chroma, 0.25);
+  s.pixel = Math.min(s.pixel, 4);
 }
 
 /** A shot count worth naming: lenses × cameras × forms × interruptions × gigs. */
