@@ -12,9 +12,9 @@ describe("every world has all its parts", () => {
     expect(STILL).toBe(PLACE_COUNT - 1);
     for (const t of [LORE, ARRIVALS, CHAPTERS, VERSES, CONTRACTS, NEED, MOOD]) expect(t.length).toBe(PLACE_COUNT);
   });
-  it("gives each ring world a keeper, six landmarks, four contracts and jobs", () => {
+  it("gives each ring world a keeper, six landmarks and a secret, four contracts and jobs", () => {
     for (let i = 0; i < STILL; i++) {
-      expect(LORE[i].landmarks).toHaveLength(6);
+      expect(LORE[i].landmarks).toHaveLength(7);
       expect(LORE[i].whispers.length).toBeGreaterThan(2);
       expect(CONTRACTS[i]).toHaveLength(PER_WORLD);
       for (const c of CONTRACTS[i]) expect(VERSES[i].jobs).toContain(c.job);

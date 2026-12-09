@@ -332,3 +332,18 @@ CHAPTERS.splice(8, 0,
   { act: "Act IX · The Blot", wrong: "A drop of ink is spreading the wrong way", held: "The line finds its end. The paper sighs, relieved." },
   { act: "Act X · The Hush", wrong: "The lights have stopped mid-sweep", held: "The sky resumes, a little shy." },
 );
+
+/** One secret in every world, found like a landmark but farther out, and worth shine. */
+const SECRETS: [string, string][] = [
+  ["The Folded Door", "Behind the last crease. It opens only inward, which is rude."],
+  ["The Quiet Lantern", "The one lantern that never hummed. It was listening."],
+  ["The Seventh Reflection", "Every tree has six. This one saved a spare."],
+  ["The Unshelved Book", "It is not on any shelf. It is, however, extremely well read."],
+  ["The Thirteenth Hour", "It sits between two ticks, rarely visited, never late."],
+  ["The Sign That Whispers", "Every sign shouts. This one waited for you to come close."],
+  ["The Still Well", "A gravity well that gave up. It is very relaxed about it."],
+  ["The Cold Ember", "The only coal on the ridge that is not hot. It is saving itself."],
+  ["The Unbrushed Corner", "A square of paper nobody has drawn on. It is almost too brave."],
+  ["The Blue Silence", "Where the lights go to rest. Do not wake them. Wave."],
+];
+SECRETS.forEach(([title, text], i) => LORE[i].landmarks.push({ title, text }));

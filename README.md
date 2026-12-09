@@ -58,6 +58,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## Secrets
+
+Every world hides a seventh landmark, farther out than the six you can see from the lantern. Find it and it pays 25 shine. The codex lists only what you have found.
+
 ## House style
 
 The first world of every journey wears Stylized PBR with cel-shaded bands: lit like a real material, drawn with bold bands and a clean ink edge. The other worlds draw their styles at random; L cycles all of them.

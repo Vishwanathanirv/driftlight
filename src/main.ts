@@ -30,7 +30,7 @@ import { Sound } from "./audio";
 import { Boons } from "./boons";
 import { EchoRecorder, decodeEcho, echoAt, encodeEcho, type EchoPose } from "./echo";
 import { CHAPTERS, ENDING, HINTS, LORE, PROLOGUE, CHEERS } from "./story";
-import { GATES, beaconPos, keeperPos } from "./layout";
+import { GATES, SECRET, beaconPos, keeperPos } from "./layout";
 import { fresh, load, store, type Save } from "./save";
 import { angDiff, clamp } from "./math";
 
@@ -448,6 +448,10 @@ const hooks: Hooks = {
   },
   discover(i, k, at) {
     ui.discover(i, k);
+    if (k === SECRET) {
+      save.shine += 25;
+      ui.toast("Secret found · +25 shine", 2800);
+    }
     sound.discover();
     missions.notify("find");
     barsT = 3;

@@ -363,7 +363,7 @@ export class UI {
   discover(i: number, k: number): void {
     const l = LORE[i].landmarks[k];
     this.card.className = `card t-${PLACES[i].id}`;
-    $("small", this.card).textContent = `Found · ${PLACES[i].name.replace(/^The /, "")}`;
+    $("small", this.card).textContent = `${k === 6 ? "Secret" : "Found"} · ${PLACES[i].name.replace(/^The /, "")}`;
     $("h3", this.card).textContent = l.title;
     $("p", this.card).textContent = l.text;
     void this.card.offsetWidth;
