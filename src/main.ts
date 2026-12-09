@@ -66,6 +66,7 @@ let sirenT = 0;
 let lastStars = 0;
 const wick = new Companion(new THREE.Color(PLACES[0].accent));
 scene.add(hazards.group, wick.group, police.group);
+import { gameplay } from "./ads";
 import { WAYS_PER_WORLD, WAY_R, makeWaystone, wayPos, type Waystone } from "./waystones";
 const HULL = 1;
 let hull = HULL;
@@ -286,7 +287,7 @@ let scale = 1;
 let W = 1;
 let H = 1;
 function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, opts.low ? 1.75 : 2) * scale;
+  const dpr = Math.min(window.devicePixelRatio || 1, 1.5) * scale;
   W = Math.max(2, Math.floor(window.innerWidth * dpr));
   H = Math.max(2, Math.floor(window.innerHeight * dpr));
   renderer.setPixelRatio(1);
@@ -928,6 +929,7 @@ function hurt(kind: string, fx = 0, fz = 0): void {
 }
 
 function die(): void {
+  gameplay(false);
   dead = true;
   deadT = 0;
   save.stats.deaths = (save.stats.deaths ?? 0) + 1;
@@ -993,6 +995,7 @@ function settle(): void {
 }
 
 function respawn(): void {
+  gameplay(true);
   dead = false;
   hull = HULL;
   invulnT = 3;
@@ -1247,6 +1250,7 @@ function choose(n: number): void {
 }
 
 function begin(cont: boolean, daily = false): void {
+  gameplay(true);
   if (daily) {
     const day = today();
     useSlot(day);
@@ -1473,7 +1477,7 @@ function frameBody(now: number): void {
   adaptT += dt;
   if (adaptT > 2.5) {
     adaptT = 0;
-    if (frameAvg > 21 && scale > 0.55) {
+    if (frameAvg > 20 && scale > 0.55) {
       scale = Math.max(0.55, scale - 0.15);
       resize();
     } else if (frameAvg < 14 && scale < 1) {
