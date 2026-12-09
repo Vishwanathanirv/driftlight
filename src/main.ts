@@ -28,6 +28,7 @@ import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
 import { Sound } from "./audio";
 import { Boons } from "./boons";
+import { EchoRecorder, decodeEcho, echoAt, encodeEcho, type EchoPose } from "./echo";
 import { CHAPTERS, ENDING, HINTS, LORE, PROLOGUE, CHEERS } from "./story";
 import { GATES, beaconPos, keeperPos } from "./layout";
 import { fresh, load, store, type Save } from "./save";
@@ -68,6 +69,73 @@ let inDaily = false;
 let combo = 0;
 let comboT = 0;
 const boons = new Boons();
+
+// ---------------------------------------------------------------- the Time-Echo
+const echoRec = new EchoRecorder();
+let echoPrev: number[] | null = null;
+const readKey = (k: string): string | null => {
+  try {
+    return localStorage.getItem(k);
+  } catch {
+    return null;
+  }
+};
+const writeKey = (k: string, v: string): void => {
+  try {
+    localStorage.setItem(k, v);
+  } catch {
+    /* private mode */
+  }
+};
+echoRec.load(decodeEcho(readKey("driftlight.echo.cur")));
+echoPrev = decodeEcho(readKey("driftlight.echo.prev"));
+function saveEcho(): void {
+  if (echoRec.pts.length >= 50) writeKey("driftlight.echo.cur", encodeEcho(echoRec.pts));
+}
+/** A new journey: the one you just finished becomes the echo, and a fresh path starts. */
+function rotateEcho(): void {
+  saveEcho();
+  if (echoRec.pts.length >= 50) {
+    echoPrev = echoRec.pts.slice();
+    writeKey("driftlight.echo.prev", encodeEcho(echoPrev));
+  }
+  echoRec.clear();
+  writeKey("driftlight.echo.cur", "[]");
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) saveEcho();
+});
+window.addEventListener("pagehide", saveEcho);
+const echoBody = new THREE.Group();
+{
+  const mat = new THREE.MeshBasicMaterial({ color: 0xbfe8ff, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const hull = new THREE.Mesh(new THREE.ConeGeometry(0.55, 4.4, 6), mat);
+  hull.rotation.x = Math.PI / 2;
+  echoBody.add(hull);
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 0.05, 1.6, -4.2, 0.35, -1.4, 0, 0.05, -0.9, 0, 0.05, 1.6, 0, 0.05, -0.9, 4.2, 0.35, -1.4]), 3));
+  echoBody.add(new THREE.Mesh(wg, mat));
+  echoBody.scale.setScalar(1.5);
+  echoBody.visible = false;
+  scene.add(echoBody);
+}
+const echoPose: EchoPose = { x: 0, y: 0, z: 0, yaw: 0 };
+let echoMet = false;
+function updateEcho(dt: number): void {
+  const live = playing && !dead && !walker.on && echoPrev !== null && echoAt(echoPrev, save.time, echoPose);
+  echoBody.visible = live;
+  if (!live) return;
+  const gy = Math.max(groundHeight(echoPose.x, echoPose.z), SEA) + 24;
+  echoBody.position.set(echoPose.x, Math.max(echoPose.y, gy), echoPose.z);
+  echoBody.rotation.y = echoPose.yaw;
+  if (echoBody.position.distanceTo(craft.pos) < 45) {
+    craft.gust = Math.min(1, craft.gust + dt * 0.06);
+    if (!echoMet) {
+      echoMet = true;
+      ui.toast("Your echo flies with you", 2600);
+    }
+  }
+}
 const comboMult = (): number => 1 + Math.min(4, Math.floor(combo / 4)) + boons.shineBonus();
 function bump(n: number): void {
   const before = comboMult();
@@ -996,6 +1064,8 @@ function begin(cont: boolean, daily = false): void {
   } else {
     useSlot(null);
     if (!cont) {
+      rotateEcho();
+      echoMet = false;
       const keep = { sound: save.sound, invert: save.invert, cam: save.cam };
       save = Object.assign(fresh(), keep);
       if (pendingSeed !== null) {
@@ -1227,6 +1297,7 @@ function frameBody(now: number): void {
     input.slow = keys.has("ShiftLeft") || keys.has("ShiftRight") || game.talking;
     sinceBegin += dt;
     save.time += dt;
+    if (!walker.on && !dead) echoRec.add(save.time, craft.pos.x, craft.pos.y, craft.pos.z, craft.yaw);
   } else {
     // Under the title the craft circles slowly.
     input.steer = 0.2;
@@ -1439,6 +1510,7 @@ function frameBody(now: number): void {
   }
   body.animate(dt, time, fps > 0 ? Math.floor(time * fps) / fps : time, clamp((craft.speed - 34) / 116, 0, 1), craft.boosting, craft.roll);
   updateScarf(dt, fps);
+  updateEcho(dt);
   const gnd = craft.contact.ground;
   const alt = Math.max(0, craft.pos.y - Math.max(gnd, 0));
   shadow.position.set(craft.pos.x, Math.max(gnd, 0) + 0.25, craft.pos.z);

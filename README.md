@@ -58,6 +58,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## Time-Echo
+
+Your last journey flies beside you as a pale, translucent glider, on the same clock: it is where you were at this moment last time. Fly close to it and your gust meter refills. It lives on your device only.
+
 ## Journey codes
 
 Every journey has a code (shown in the journal) that fixes its land, its colours and its art styles. Share links carry it: open one, choose New Journey, and you fly the same world.
