@@ -34,7 +34,7 @@ Portals cross between worlds.
 
 ## Solid world
 
-Buildings, towers and crystals are solid: hit one and the run ends. Wick calls out anything big dead ahead. Small things (trees, posts) break for good when you plough through, and that raises your heat.
+Buildings, towers and crystals are solid, and only where their mesh actually is: a cone is not a wall at its tip, an arch is a gateway, a light shaft is only light. Hit one and the run ends. Wick calls out anything big dead ahead. Small things (trees, posts) break for good when you plough through, and that raises your heat.
 
 ## Wardens
 

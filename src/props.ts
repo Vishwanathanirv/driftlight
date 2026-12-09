@@ -18,7 +18,7 @@ const GLSL: Record<MotionKind, string> = {
 
 export const clock = { time: { value: 0 } };
 
-interface Part {
+export interface Part {
   geo: THREE.BufferGeometry;
   /** Surface colour; per-instance colour multiplies it. */
   color?: number;
@@ -32,7 +32,7 @@ interface Part {
   metalness?: number;
 }
 
-interface Def {
+export interface Def {
   place: number;
   parts: Part[];
   /** Chance per cell, scaled by how much of the place the cell is. */
@@ -170,6 +170,54 @@ interface Built {
 }
 
 const CAP = 1100;
+/** Height bands a collider is measured in. */
+const NB = 8;
+
+/**
+ * What a prop really occupies: its horizontal reach in each height band, read from the mesh itself, so a cone
+ * stops being solid where it narrows, a hollow arch is not a wall, and a light shaft is not a pillar.
+ * Returns null for things that must never collide (glass-thin beams, arches).
+ */
+export function footprint(def: Def): { reach: Float32Array; top: number } | null {
+  if (def.parts.every((p) => (p.opacity ?? 1) < 0.4)) return null;
+  const reach = new Float32Array(NB);
+  let top = 0;
+  for (const p of def.parts) {
+    if (p.geo.type === "TorusGeometry" || p.geo.type === "RingGeometry") return null;
+    p.geo.computeBoundingBox();
+    top = Math.max(top, p.geo.boundingBox!.max.y);
+  }
+  if (top <= 0) return null;
+  for (const p of def.parts) {
+    const pos = p.geo.getAttribute("position");
+    const idx = p.geo.index;
+    const tris = idx ? idx.count / 3 : pos.count / 3;
+    const vi = (t: number, k: number): number => (idx ? idx.getX(t * 3 + k) : t * 3 + k);
+    for (let t = 0; t < tris; t++) {
+      for (let k = 0; k < 3; k++) {
+        const a = vi(t, k);
+        const b = vi(t, (k + 1) % 3);
+        const ya = pos.getY(a);
+        const yb = pos.getY(b);
+        const ra = Math.hypot(pos.getX(a), pos.getZ(a));
+        const rb = Math.hypot(pos.getX(b), pos.getZ(b));
+        const lo = Math.min(ya, yb);
+        const hi = Math.max(ya, yb);
+        for (let n = 0; n < NB; n++) {
+          const y = ((n + 0.5) / NB) * top;
+          if (y < lo - 1e-6 || y > hi + 1e-6) continue;
+          const f = hi - lo < 1e-6 ? 0 : (y - ya) / (yb - ya);
+          const r = hi - lo < 1e-6 ? Math.max(ra, rb) : ra + (rb - ra) * f;
+          if (r > reach[n]) reach[n] = r;
+        }
+      }
+    }
+  }
+  // A little forgiving: the circle that fits the shape, not the one around its corners.
+  const boxy = def.parts.every((p) => p.geo.type === "BoxGeometry");
+  for (let n = 0; n < NB; n++) reach[n] *= boxy ? 0.72 : 0.82;
+  return { reach, top };
+}
 
 /** Everything that stands on the ground: instanced, placed from a hash of the map cell, moved by the place's own motion. */
 export class Props {
@@ -185,8 +233,19 @@ export class Props {
   private keys = new Int32Array(9000);
   private broken = new Set<number>();
   private lastR = 900;
+  /** Per definition: reach by height band (in units of the instance's size), the mesh's height, and whether it collides at all. */
+  private reach = new Float32Array(DEFS.length * NB);
+  private topY = new Float32Array(DEFS.length);
+  private solidDef = new Uint8Array(DEFS.length);
 
   constructor() {
+    DEFS.forEach((def, di) => {
+      const fp = footprint(def);
+      if (!fp) return;
+      this.solidDef[di] = 1;
+      this.reach.set(fp.reach, di * NB);
+      this.topY[di] = fp.top;
+    });
     for (const def of DEFS) {
       const meshes = def.parts.map((p) => {
         const m = new THREE.InstancedMesh(p.geo, material(p, PLACES[def.place].fps), CAP);
@@ -200,13 +259,20 @@ export class Props {
     }
   }
 
+  /** Horizontal reach of collider `o` at height y: its real outline, not a straight post. */
+  private reachAt(o: number, y: number): number {
+    const c = this.cols;
+    const f = Math.min(0.9999, Math.max(0, (y - c[o + 1]) / Math.max(1e-3, c[o + 2] - c[o + 1])));
+    return c[o + 4] * this.reach[c[o + 6] * NB + Math.floor(f * NB)];
+  }
+
   /** The thing a sphere at (x, y, z) is inside, if any: kind 2 is solid, kind 1 can be smashed. */
   collide(x: number, y: number, z: number, rad: number): { kind: number; key: number; x: number; z: number } | null {
     const c = this.cols;
     let soft: { kind: number; key: number; x: number; z: number } | null = null;
     for (let i = 0; i < this.nCol; i++) {
       const o = i * 7;
-      const r = c[o + 4] + rad;
+      const r = this.reachAt(o, y) + rad;
       const dx = x - c[o];
       const dz = z - c[o + 3];
       if (dx * dx + dz * dz < r * r && y + rad > c[o + 1] && y - rad < c[o + 2]) {
@@ -229,7 +295,7 @@ export class Props {
       const along = dx * fx + dz * fz;
       if (along < 0 || along > range) continue;
       const side = Math.abs(dx * fz - dz * fx);
-      if (side < c[o + 4] + 22 && along < best) best = along;
+      if (side < this.reachAt(o, y) + 22 && along < best) best = along;
     }
     return best;
   }
@@ -291,16 +357,17 @@ export class Props {
             V.set(px, base + lift - (d.water ? 0 : 0.4), pz);
             S.set(sz, ht, sz);
             M.compose(V, Q, S);
-            if (!d.water && !d.lift && this.nCol < 9000) {
+            if (!d.water && !d.lift && this.solidDef[di] && this.nCol < 9000) {
               const kind = ht >= 30 || sz >= 14 ? 2 : 1;
               const near = (px - x) ** 2 + (pz - z) ** 2 < 380 * 380;
               if (kind === 2 || near) {
                 const o = this.nCol * 7;
                 this.cols[o] = px;
                 this.cols[o + 1] = base - 1;
-                this.cols[o + 2] = base + ht;
+                this.cols[o + 2] = base + ht * this.topY[di];
                 this.cols[o + 3] = pz;
-                this.cols[o + 4] = Math.max(1.6, sz * (kind === 2 ? 0.42 : 0.45));
+                this.cols[o + 4] = sz;
+                this.cols[o + 6] = di;
                 this.cols[o + 5] = kind;
                 this.keys[this.nCol] = key;
                 this.nCol++;

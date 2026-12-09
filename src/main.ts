@@ -1226,7 +1226,7 @@ function frameBody(now: number): void {
       }
       smashCd = Math.max(0, smashCd - dt);
       if (invulnT <= 0 && !dead) {
-        const hit = props.collide(craft.pos.x, craft.pos.y, craft.pos.z, 5);
+        const hit = props.collide(craft.pos.x, craft.pos.y, craft.pos.z, 3.4);
         if (hit && hit.kind === 2) hurt("wall", hit.x, hit.z);
         else if (hit && smashCd <= 0) {
           smashCd = 0.6;
