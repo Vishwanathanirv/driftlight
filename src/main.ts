@@ -870,8 +870,11 @@ function breathe(): void {
     ui.toast("Hit", 700);
   }
 }
+/** A conversation holds everything still. Timed jobs never wait on it. */
+const hushed = (): boolean => playing && !jobs.active && (game.talking || ui.speaking);
+
 function hurt(kind: string, fx = 0, fz = 0): void {
-  if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0) return;
+  if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0 || hushed()) return;
   buzz(45);
   if (mercyT <= 0 || sinceBegin < 45) {
     // A close call: a free hit every 25 seconds, and nothing ends the run in the first 45.
@@ -1536,7 +1539,7 @@ function frameBody(now: number): void {
   hurtLock = Math.max(0, hurtLock - dt);
   if (!paused && rewinding <= 0) {
     if (walker.on) walk(dt);
-    else if (!(playing && (game.talking || ui.speaking))) craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
+    else if (!hushed()) craft.update(dt, input, { pull, gust }, game.lift(craft.pos.x, craft.pos.z), time);
     if (playing) {
       pulseCool -= dt;
       mech.update(dt, craft, w, time, walker.on, save.deeds, pi);
@@ -1672,8 +1675,7 @@ function frameBody(now: number): void {
   es.tint[2] *= 1 - events.fx.red * 0.4;
   rig.shake = Math.max(rig.shake, events.fx.shake);
   // A conversation holds everything still: the craft waits, the camera stays where it is, nothing can touch you.
-  const hush = playing && (game.talking || ui.speaking);
-  if (hush) invulnT = Math.max(invulnT, 0.4);
+  const hush = hushed();
   if (playing && camAuto && !paused && !hush) {
     cutT -= dt;
     const ev = events.active;
