@@ -68,6 +68,7 @@ const wick = new Companion(new THREE.Color(PLACES[0].accent));
 scene.add(hazards.group, wick.group, police.group);
 import { gameplay } from "./ads";
 import { paceCalm } from "./pace";
+import { advance as advanceStreak, loadStreak, saveStreak } from "./streak";
 import { WAYS_PER_WORLD, WAY_R, makeWaystone, wayPos, type Waystone } from "./waystones";
 const HULL = 1;
 let hull = HULL;
@@ -233,7 +234,8 @@ let pendingSeed: number | null = (() => {
 function share(): void {
   const gold = Object.values(save.medals).filter((v) => v >= 3).length;
   const lit = save.lit.slice(0, STILL).filter(Boolean).length;
-  const text = `Driftlight · ${save.daily || "journey"}\n${lit}/${STILL} lanterns · ${gold} gold · ${save.marks.length} marks · ${save.stats.deaths ?? 0} falls · ${Math.round(save.time / 60)} min\n${location.origin}${location.pathname}?j=${codeOf(save.seed)}`;
+  const row = Array.from({ length: STILL }, (_, i) => (save.lit[i] ? "\u{1F7E1}" : "\u26AB")).join("");
+  const text = `Driftlight · ${save.daily || "journey"}\n${row}\n\u{1F525} ${closeTotal} close${streak.days > 1 ? ` \u00B7 day ${streak.days}` : ""}\n${lit}/${STILL} lanterns · ${gold} gold · ${save.marks.length} marks · ${save.stats.deaths ?? 0} falls · ${Math.round(save.time / 60)} min\n${location.origin}${location.pathname}?j=${codeOf(save.seed)}&l=${lensForce}`;
   const done = (): void => ui.toast("Copied", 1600);
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => ui.toast(text.replace("\n", " · "), 6000));
   else ui.toast(text.replace("\n", " · "), 6000);
@@ -270,6 +272,9 @@ let verseAt = -1;
 let verseSeen = false;
 let alertT = 0;
 let nearD = Infinity;
+let prevNear = Infinity;
+let closeStreak = 0;
+let closeTotal = 0;
 
 let save: Save = load();
 const sound = new Sound();
@@ -487,7 +492,10 @@ canvas.addEventListener("lostpointercapture", release);
 /** The five views worth having. The cinematic director and the odd angles are gone. */
 const CHOICE_CAMS: CamMode[] = ["chase", "wide", "low", "cockpit", "top"];
 /** Fable is the clearest picture and the default. Each lit lantern opens three more styles. */
-let lensForce = 0;
+let lensForce = (() => {
+  const n = Number(new URLSearchParams(location.search).get("l"));
+  return Number.isInteger(n) && n >= 0 && n < LENSES.length && new URLSearchParams(location.search).get("j") ? n : 0;
+})();
 const lensesOpen = (): number => Math.min(LENSES.length, 4 + 3 * game.litCount());
 /** L: step through the styles you have opened. */
 function cycleLens(): void {
@@ -1276,8 +1284,18 @@ function choose(n: number): void {
   });
 }
 
+let streak = loadStreak();
+function countToday(): void {
+  const next = advanceStreak(streak, today());
+  if (next !== streak) {
+    streak = next;
+    saveStreak(streak);
+  }
+}
+
 function begin(cont: boolean, daily = false): void {
   gameplay(true);
+  countToday();
   if (daily) {
     const day = today();
     useSlot(day);
@@ -1603,8 +1621,22 @@ function frameBody(now: number): void {
       if (flyAcc > 0.25) (missions.notify("fly", flyAcc), (flyAcc = 0));
       if (lowAcc > 1) (missions.notify("low", lowAcc), (lowAcc = 0));
       const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending || ui.speaking || paceCalm(sinceBegin), 0.85 + 0.1 * game.litCount());
-      if (hit) hurt(hit.kind, hit.x, hit.z);
+      if (hit) {
+        hurt(hit.kind, hit.x, hit.z);
+        closeStreak = 0;
+      }
       nearD = Math.min(hazards.nearestAhead(craft), props.solidAhead(craft.pos.x, craft.pos.y, craft.pos.z, Math.sin(craft.yaw), Math.cos(craft.yaw), 90 + craft.speed * 2.2));
+      // A hazard that was almost touching and is now behind: a close call, paid with combo.
+      if (prevNear < 44 && prevNear > 4 && nearD > prevNear + 90 && !hit && invulnT <= 0 && !hushed()) {
+        closeStreak = Math.min(6, closeStreak + 1);
+        closeTotal++;
+        bump(1 + closeStreak);
+        save.shine += closeStreak * comboMult();
+        ui.toast(closeStreak > 1 ? `Close call x${closeStreak}` : "Close call", 900);
+        sound.chirp("happy");
+        buzz(15);
+      }
+      prevNear = nearD;
       if (nearD < 230 && alertT <= 0) {
         wick.set("alert", 0.9);
         sound.chirp("alert");

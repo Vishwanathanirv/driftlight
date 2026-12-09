@@ -299,7 +299,8 @@ export class Rig {
     this.orbit += dt * 0.22;
     let dist = 15 + sp * 7;
     let up = 4.6;
-    let look = 30;
+    // Look further ahead as speed rises: at top speed the view holds well over a second of path.
+    let look = 30 + sp * 70;
     let side = 0;
     let fovT = 66 + sp * 16 + c.boosting * 12 + this.punch * (this.reduced ? 0 : 22);
     let direct = false;
