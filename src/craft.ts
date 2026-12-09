@@ -280,6 +280,8 @@ export class Rig {
   shake = 0;
   /** 0..1: a push on the field of view, used while crossing between worlds. */
   punch = 0;
+  /** Reduced motion: no camera shake and no field-of-view push. */
+  reduced = false;
 
   cycle(): CamMode {
     this.mode = CAMERAS[(CAMERAS.indexOf(this.mode) + 1) % CAMERAS.length];
@@ -299,7 +301,7 @@ export class Rig {
     let up = 4.6;
     let look = 30;
     let side = 0;
-    let fovT = 66 + sp * 16 + c.boosting * 12 + this.punch * 22;
+    let fovT = 66 + sp * 16 + c.boosting * 12 + this.punch * (this.reduced ? 0 : 22);
     let direct = false;
     let tilt = 0;
     const flat = new THREE.Vector3(Math.sin(c.yaw), 0, Math.cos(c.yaw));
@@ -421,7 +423,7 @@ export class Rig {
     }
     this.cam.position.set(this.px.step(this.tgt.x, dt, t), this.py.step(this.tgt.y, dt, t), this.pz.step(this.tgt.z, dt, t));
     this.shakeT += dt * 37;
-    const sh = this.shake * (Math.sin(this.shakeT) + Math.sin(this.shakeT * 1.7 + 2)) * 0.25;
+    const sh = (this.reduced ? 0 : this.shake) * (Math.sin(this.shakeT) + Math.sin(this.shakeT * 1.7 + 2)) * 0.25;
     this.cam.position.y += sh;
     // The lens never goes under the land.
     const camFloor = Math.max(groundHeight(this.cam.position.x, this.cam.position.z), SEA) + 3;

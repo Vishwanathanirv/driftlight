@@ -79,6 +79,13 @@ export class Sound {
     }
   }
 
+  /** Silence everything while the tab is hidden, and pick up where it left off. */
+  suspend(on: boolean): void {
+    if (!this.ctx) return;
+    if (on) void this.ctx.suspend();
+    else if (this.enabled) void this.ctx.resume();
+  }
+
   setEnabled(on: boolean): void {
     this.enabled = on;
     if (this.ctx) this.master.gain.setTargetAtTime(on ? 0.8 : 0, this.ctx.currentTime, 0.1);

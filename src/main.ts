@@ -52,6 +52,7 @@ const ambient = new Ambient();
 scene.add(terrain.group, props.group, water.mesh, bursts.points, ambient.points, ambient.lines);
 const craft = new Craft();
 const rig = new Rig();
+rig.reduced = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 const body = buildForms(new THREE.Color(PLACES[0].accent));
 const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.35, depthWrite: false }));
 scene.add(body.group, body.scarf, shadow);
@@ -403,6 +404,7 @@ function resetInput(): void {
 }
 window.addEventListener("blur", resetInput);
 document.addEventListener("visibilitychange", () => {
+  sound.suspend(document.visibilityState === "hidden");
   if (document.visibilityState !== "hidden") return;
   resetInput();
   if (playing) {

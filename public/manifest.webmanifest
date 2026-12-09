@@ -1,0 +1,11 @@
+{
+  "name": "Driftlight",
+  "short_name": "Driftlight",
+  "description": "A multiverse flight game. Cross thirteen worlds, fight their Guardians, relight the lanterns.",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b0f14",
+  "theme_color": "#0b0f14",
+  "icons": [{ "src": "./favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
