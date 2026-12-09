@@ -1750,12 +1750,11 @@ function objective(pi: number): string {
     const n = save.contracts[pi] ?? 0;
     return n < PER_WORLD ? `Contract ${n + 1} of ${PER_WORLD} · ${CONTRACTS[pi][n].title}` : "Contracts done. Try a portal";
   }
-  const ch = CHAPTERS[pi];
-  if (save.got[pi] < NEED[pi]) return `${ch.act} · ${ch.wrong}: ${NEED[pi] - save.got[pi]} to go`;
-  if (!save.gates[pi]) return `${ch.act} · Fly the lit rings to carry the thread`;
-  if (!save.keeper[pi]) return `${ch.act} · The Keeper knows where the seam starts`;
-  if (!save.deeds.includes(`g:${pi}`)) return `${ch.act} · A Guardian wakes at the lantern: shoot it down with F`;
-  return `${ch.act} · Fly to the lantern and stitch it`;
+  if (save.got[pi] < NEED[pi]) return `Sparks · ${NEED[pi] - save.got[pi]} to go`;
+  if (!save.gates[pi]) return "Fly the lit rings";
+  if (!save.keeper[pi]) return "Find the keeper";
+  if (!save.deeds.includes(`g:${pi}`)) return "Shoot the Guardian · F";
+  return "Fly to the lantern";
 }
 
 const taught = new Set<string>(
