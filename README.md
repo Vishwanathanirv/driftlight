@@ -44,6 +44,22 @@ Portals cross between worlds.
 
 Buildings, towers and crystals are solid, and only where their mesh actually is: a cone is not a wall at its tip, an arch is a gateway, a light shaft is only light. Hit one and the run ends. Wick calls out anything big dead ahead. Small things (trees, posts) break for good when you plough through, and that raises your heat.
 
+## Waystones
+
+Three glowing rings stand in every world. Fly through one and it becomes your checkpoint: a hit that ends the flight restarts you there. The objective line and the compass point to the next one.
+
+## Pacing
+
+About every 65 seconds the last 20 are an open glide: no new hazards, only the world. Then the tension returns.
+
+## Styles
+
+The game opens in Fable. Press L to step through the styles you have opened. Each lit lantern opens three more, until all 33 are yours. A soft light and a thin beam under the craft show your height. Hazards stay sharp against softer worlds.
+
+## Calm
+
+A warm light that breathes, a soft hum under the music and gentler shake and flashes are always on. Quiet hides scores and goals. During a conversation the craft and camera hold still and nothing can hurt you; timed jobs never wait on it.
+
 ## Wardens
 
 Heat comes from smashing things and from failed jobs. Each star sends two Wardens, faster each time. Stay near one and you are caught. Outrun them, ride out a lantern's glow, or rewind.
@@ -74,7 +90,7 @@ The journal's Settings tab: volume, Smooth mode (a lighter picture; on by defaul
 
 ## Guardians, coins and the shop
 
-When a world's sparks, gates and keeper are done, a Guardian wakes at its lantern. It circles, throws mines, and gets faster as it weakens. Shoot it down with pulses (F) to light the lantern and win 30 shine. Coin trails hang in the sky in every world; fly through them to collect shine. Spend it in the journal Shop: workshop upgrades, supplies (Hull Patch, Gust Flask) and six liveries for your wings and scarf.
+When a world's sparks, gates and keeper are done, a Guardian wakes at its lantern. It circles, throws mines, and gets faster as it weakens. A lit ring floats around it: fly through the ring to hurt it, and weave between the mines. It moves if you take too long. Twelve rings light the lantern and win 30 shine. F still breaks mines. Coin trails hang in the sky in every world; fly through them to collect shine. Spend it in the journal Shop: workshop upgrades, supplies (Hull Patch, Gust Flask) and six liveries for your wings and scarf.
 
 ## Secrets
 
@@ -171,7 +187,7 @@ A generative night-drive score: slow minor chords, a dry bass, half-time drums, 
 ```
 npm install
 npm run dev
-npm test
+npm test      # 88 tests
 npm run build
 ```
 

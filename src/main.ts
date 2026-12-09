@@ -67,6 +67,7 @@ let lastStars = 0;
 const wick = new Companion(new THREE.Color(PLACES[0].accent));
 scene.add(hazards.group, wick.group, police.group);
 import { gameplay } from "./ads";
+import { paceCalm } from "./pace";
 import { WAYS_PER_WORLD, WAY_R, makeWaystone, wayPos, type Waystone } from "./waystones";
 const HULL = 1;
 let hull = HULL;
@@ -1601,7 +1602,7 @@ function frameBody(now: number): void {
       if (craft.pos.y - Math.max(craft.contact.ground, 0) < 26) lowAcc += dt;
       if (flyAcc > 0.25) (missions.notify("fly", flyAcc), (flyAcc = 0));
       if (lowAcc > 1) (missions.notify("low", lowAcc), (lowAcc = 0));
-      const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending || ui.speaking, 0.85 + 0.1 * game.litCount());
+      const hit = hazards.update(dt, craft, time, pi, nearLit() || sinceBegin < 40 || ending || ui.speaking || paceCalm(sinceBegin), 0.85 + 0.1 * game.litCount());
       if (hit) hurt(hit.kind, hit.x, hit.z);
       nearD = Math.min(hazards.nearestAhead(craft), props.solidAhead(craft.pos.x, craft.pos.y, craft.pos.z, Math.sin(craft.yaw), Math.cos(craft.yaw), 90 + craft.speed * 2.2));
       if (nearD < 230 && alertT <= 0) {
