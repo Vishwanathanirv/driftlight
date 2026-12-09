@@ -79,10 +79,18 @@ function bump(n: number): void {
     sound.chirp("happy");
   }
 }
+/** A journey code: the land, the lenses and the colour of a journey, from one seed. A friend opens the link and flies the same world. */
+const codeOf = (seed: number): string => seed.toString(36);
+let pendingSeed: number | null = (() => {
+  const j = new URLSearchParams(location.search).get("j");
+  const n = j ? parseInt(j.slice(0, 8), 36) : NaN;
+  return Number.isFinite(n) && n > 0 && n < 2 ** 31 ? n : null;
+})();
+
 function share(): void {
   const gold = Object.values(save.medals).filter((v) => v >= 3).length;
   const lit = save.lit.slice(0, STILL).filter(Boolean).length;
-  const text = `Driftlight · ${save.daily || "journey"}\n${lit}/${STILL} lanterns · ${gold} gold · ${save.marks.length} marks · ${save.stats.deaths ?? 0} falls · ${Math.round(save.time / 60)} min`;
+  const text = `Driftlight · ${save.daily || "journey"}\n${lit}/${STILL} lanterns · ${gold} gold · ${save.marks.length} marks · ${save.stats.deaths ?? 0} falls · ${Math.round(save.time / 60)} min\n${location.origin}${location.pathname}?j=${codeOf(save.seed)}`;
   const done = (): void => ui.toast("Copied", 1600);
   if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, () => ui.toast(text.replace("\n", " · "), 6000));
   else ui.toast(text.replace("\n", " · "), 6000);
@@ -202,6 +210,7 @@ const ui = new UI(
   save,
 );
 ui.setSound(save.sound);
+if (pendingSeed !== null) window.setTimeout(() => ui.toast("A shared journey is ready · choose New Journey", 5200), 900);
 
 window.addEventListener("keydown", (e) => {
   if (e.repeat || (import.meta.env.DEV && (window as unknown as { __noKeys?: boolean }).__noKeys)) return;
@@ -989,6 +998,10 @@ function begin(cont: boolean, daily = false): void {
     if (!cont) {
       const keep = { sound: save.sound, invert: save.invert, cam: save.cam };
       save = Object.assign(fresh(), keep);
+      if (pendingSeed !== null) {
+        save.seed = pendingSeed;
+        pendingSeed = null;
+      }
       game = rebuildGame();
     } else if (inDaily) {
       save = load();

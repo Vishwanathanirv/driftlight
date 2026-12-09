@@ -58,6 +58,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## Journey codes
+
+Every journey has a code (shown in the journal) that fixes its land, its colours and its art styles. Share links carry it: open one, choose New Journey, and you fly the same world.
+
 ## Boons
 
 After every crossing and every lantern you choose one of three boons (keys 1 to 3, or tap): Tailwind, Deep Reservoir, Featherlight, Quick Hull, Bright Trade, Warm Seam. They stack to three, last the journey, and reset on a new one, so no two journeys build the same craft.

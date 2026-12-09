@@ -526,7 +526,7 @@ export class UI {
     } else {
       body = `<div class="jshop jguide">${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div>`;
     }
-    this.journalEl.innerHTML = `<div class="jhead"><div><h2>Multiverse</h2><div class="sub">${ranks[rank]} · ${lit}/${STILL} anchors · ${found} found · ${Math.round(save.time / 60)} min airborne · ${save.done} jobs</div></div><div class="jbtn"><button class="btn jshare" id="jsh">Share</button><button class="btn jclose" id="jc">Close</button></div></div><nav class="jtabs">${tabs.map((t, n) => `<button class="jt${n === this.jTab ? " on" : ""}" data-tab="${n}">${t}</button>`).join("")}</nav><div class="jbody">${body}</div>`;
+    this.journalEl.innerHTML = `<div class="jhead"><div><h2>Multiverse</h2><div class="sub">${ranks[rank]} · ${lit}/${STILL} anchors · ${found} found · ${Math.round(save.time / 60)} min airborne · ${save.done} jobs · code ${save.seed.toString(36)}</div></div><div class="jbtn"><button class="btn jshare" id="jsh">Share</button><button class="btn jclose" id="jc">Close</button></div></div><nav class="jtabs">${tabs.map((t, n) => `<button class="jt${n === this.jTab ? " on" : ""}" data-tab="${n}">${t}</button>`).join("")}</nav><div class="jbody">${body}</div>`;
     this.journalEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       this.jTab = Number((b as HTMLElement).dataset.tab);
       this.openJournal(save, true, here);
