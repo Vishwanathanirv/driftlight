@@ -95,6 +95,7 @@ export class Sound {
 
   setEnabled(on: boolean): void {
     this.enabled = on;
+    (window as unknown as { ccCalm?: { mute(m: boolean): void } }).ccCalm?.mute(!on);
     if (this.ctx) this.master.gain.setTargetAtTime(on ? this.vol : 0, this.ctx.currentTime, 0.1);
   }
 
