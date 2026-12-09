@@ -285,7 +285,7 @@ let scale = 1;
 let W = 1;
 let H = 1;
 function resize(): void {
-  const dpr = Math.min(window.devicePixelRatio || 1, opts.low ? 1.25 : 2) * scale;
+  const dpr = Math.min(window.devicePixelRatio || 1, opts.low ? 1.75 : 2) * scale;
   W = Math.max(2, Math.floor(window.innerWidth * dpr));
   H = Math.max(2, Math.floor(window.innerHeight * dpr));
   renderer.setPixelRatio(1);
@@ -1405,7 +1405,7 @@ function frameBody(now: number): void {
   adaptT += dt;
   if (adaptT > 2.5) {
     adaptT = 0;
-    if (frameAvg > 26 && scale > 0.55) {
+    if (frameAvg > 21 && scale > 0.55) {
       scale = Math.max(0.55, scale - 0.15);
       resize();
     } else if (frameAvg < 14 && scale < 1) {
