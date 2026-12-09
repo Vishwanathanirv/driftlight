@@ -37,12 +37,6 @@ uniform vec3 uTint; uniform vec3 uWash;
 varying vec2 vUv;
 float hash(vec2 p){ p = fract(p*vec2(123.34, 456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }
 float lin(float d){ float z = d*2.0-1.0; return 2.0*uNear*uFar/(uFar+uNear - z*(uFar-uNear)); }
-float bayer(vec2 p){
-  vec2 q = mod(p, 4.0);
-  float a = mod(q.x,2.0)*2.0 + mod(q.y,2.0)*1.0; // 2x2
-  float b = floor(q.x/2.0)*2.0 + floor(q.y/2.0);
-  return (a*4.0 + b*1.0 + 0.5)/16.0;
-}
 float hline(float v, float w){ return smoothstep(0.5-w, 0.5, abs(fract(v)-0.5)) ; }
 void main(){
   vec2 uv = vUv;
@@ -101,7 +95,7 @@ void main(){
     col = mix(col, col*(1.0 - 0.62*clamp(h,0.0,1.0)), uHatch);
   }
   if (uLevels > 0.5) {
-    float dth = uPixel > 1.01 ? (bayer(frag) - 0.5) * 0.9 / uLevels : 0.0;
+    float dth = 0.0;
     // Bands on brightness, not on each colour channel: the hue stays true, so no world turns garish.
     float lm = dot(col, vec3(0.299, 0.587, 0.114));
     float lq = (floor(clamp(lm + dth, 0.0, 0.999) * uLevels) + 0.5) / uLevels;
