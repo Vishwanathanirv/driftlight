@@ -32,6 +32,9 @@ export interface UIHandlers {
   walk(): void;
 }
 
+/** A small mark in front of each compass label. */
+const MARK_ICON: Record<string, string> = { Course: "\u25CE", Gate: "\u25CE", Job: "\u25C6", Destination: "\u27A4", Keeper: "\u2726", Waystone: "\u25C7", Portal: "\u25CC", Lantern: "\u2738", "Still Point": "\u2738" };
+
 export interface Marker {
   label: string;
   /** Radians the target lies left (-) or right (+) of the heading. */
@@ -81,7 +84,7 @@ export class UI {
         <div class="banner" id="banner"><b></b><span></span></div>
         <div class="combo" id="combo"><b></b><i></i></div><div class="tools"><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
-        <div class="wanted" id="wanted"></div><div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><i></i></div><div class="rwm agm" id="agm"><b>Aegis</b><i></i></div>
+        <div class="wanted" id="wanted"></div><div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><kbd>R</kbd><i></i></div><div class="rwm agm" id="agm"><b>Aegis</b><kbd>auto</kbd><i></i></div>
         <div class="touch"><button class="btn" id="b-rw">Rewind</button><button class="btn" id="b-fire">Fire</button><button class="btn" id="b-boost">Gust</button><button class="btn" id="b-walk">Walk</button></div>
       </div>
       <div class="bars" id="bars"><i></i><i></i></div>
@@ -307,7 +310,7 @@ export class UI {
       if (!el) {
         el = document.createElement("span");
         el.className = "mk";
-        el.textContent = m.label;
+        el.textContent = `${MARK_ICON[m.label] ?? "\u25C6"} ${m.label}`;
         this.compass.append(el);
         this.markers.set(m.label, el);
       }
@@ -321,6 +324,22 @@ export class UI {
     for (const [k, el] of this.markers) if (!seen.has(k)) {
       el.remove();
       this.markers.delete(k);
+    }
+    this.spread();
+  }
+
+  /** Labels closer than 24px (or than their own width) step down a row so they never overlap. */
+  private spread(): void {
+    const w = this.compass.clientWidth || 1;
+    const items = [...this.markers.values()]
+      .map((el) => ({ el, x: (parseFloat(el.style.left) / 100) * w, half: el.offsetWidth / 2 }))
+      .sort((a, b) => a.x - b.x);
+    const rows: { x: number; half: number }[][] = [];
+    for (const it of items) {
+      let r = 0;
+      while ((rows[r] ?? []).some((p) => Math.abs(p.x - it.x) < Math.max(24, p.half + it.half + 6))) r++;
+      (rows[r] ??= []).push(it);
+      it.el.style.bottom = `${5 - 17 * r}px`;
     }
   }
 

@@ -1070,10 +1070,29 @@ const dropBeam = new THREE.Mesh(
   new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
 );
 scene.add(dropShadow, dropBeam);
+/** A soft dark halo just behind the craft so it stays readable on pale ground. */
+const haloTex = (() => {
+  const c = document.createElement("canvas");
+  c.width = c.height = 64;
+  const g = c.getContext("2d")!;
+  const r = g.createRadialGradient(32, 32, 6, 32, 32, 32);
+  r.addColorStop(0, "rgba(12,14,22,0.5)");
+  r.addColorStop(0.55, "rgba(12,14,22,0.22)");
+  r.addColorStop(1, "rgba(12,14,22,0)");
+  g.fillStyle = r;
+  g.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+})();
+const craftHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, transparent: true, depthWrite: false }));
+craftHalo.scale.setScalar(15);
+craftHalo.renderOrder = 1;
+scene.add(craftHalo);
 function dropStep(): void {
   const on = playing && !dead && !walker.on;
-  dropShadow.visible = dropBeam.visible = on;
+  dropShadow.visible = dropBeam.visible = craftHalo.visible = on;
   if (!on) return;
+  const back = rig.cam.position.clone().sub(craft.pos).normalize();
+  craftHalo.position.copy(craft.pos).addScaledVector(back, -3.5);
   const gy = Math.max(craft.contact.ground, 0) + 0.4;
   const h = Math.max(0, craft.pos.y - gy);
   const k = Math.max(0.35, 1 - h / 320);
