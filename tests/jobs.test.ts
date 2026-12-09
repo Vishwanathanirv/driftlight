@@ -25,8 +25,8 @@ describe("verses", () => {
     expect(VERSES).toHaveLength(PLACE_COUNT);
     for (const v of VERSES) for (const j of v.jobs) expect(JOB_NAMES[j]).toBeTruthy();
   });
-  it("uses at least four different handling modes and six jobs", () => {
-    expect(new Set(VERSES.map((v) => v.mode)).size).toBeGreaterThanOrEqual(3);
+  it("lets you fly in every world and uses at least eight jobs", () => {
+    for (const v of VERSES) expect(["glide", "gun"]).toContain(v.mode);
     expect(new Set(VERSES.flatMap((v) => v.jobs)).size).toBeGreaterThanOrEqual(8);
   });
 });

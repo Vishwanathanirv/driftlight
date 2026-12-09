@@ -3,7 +3,7 @@ import type { Bursts } from "./fx";
 import type { Craft } from "./craft";
 import { PLACES, STILL, groundHeight } from "./places";
 
-type Kind = "spire" | "orbit" | "curtain" | "mine";
+type Kind = "spire" | "orbit" | "curtain" | "mine" | "float";
 
 interface H {
   kind: Kind;
@@ -182,6 +182,20 @@ export class Hazards {
     const x = c.pos.x + Math.sin(a) * d;
     const z = c.pos.z + Math.cos(a) * d;
     const g = gnd(x, z);
+    // Rocks that hang and bob in the open air: something to weave through at flying height.
+    if (Math.random() < 0.3) {
+      const n = 1 + Math.floor(Math.random() * 3);
+      const y0 = Math.max(g + 50, Math.min(c.pos.y + rnd(-30, 30), g + 170));
+      for (let k = 0; k < n; k++) {
+        const mat = this.spireMat(place);
+        const m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0).scale(rnd(11, 17), rnd(8, 12), rnd(11, 17)), mat);
+        const h = this.base("float", m, x + rnd(-70, 70), y0 + rnd(-35, 35), z + rnd(-70, 70), 15, [mat]);
+        h.spin = Math.random() * 6;
+        m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
+        this.add(h);
+      }
+      return;
+    }
     // The higher you fly, the more the sky fights back: spikes and hunters at your altitude.
     const roll = high > 0 && Math.random() < 0.4 + 0.5 * high ? 0.5 + Math.random() * 0.45 : Math.random();
     if (roll < 0.42) {
@@ -278,6 +292,12 @@ export class Hazards {
           h.obj.rotation.x = h.t * 1.4;
           break;
         }
+        case "float": {
+          hy = h.y + Math.sin(h.t * 0.8 + h.spin) * 9;
+          h.obj.position.set(hx, hy, hz);
+          h.obj.rotation.y += dt * 0.25;
+          break;
+        }
         case "mine": {
           const vx = c.pos.x - h.x;
           const vy = c.pos.y - h.y;
@@ -318,6 +338,9 @@ export class Hazards {
       } else if (h.kind === "orbit") {
         const dy = c.pos.y - hy;
         if (dx * dx + dy * dy + dz * dz < (h.r + 5) ** 2) hit = { kind: "orbit", x: hx, z: hz };
+      } else if (h.kind === "float") {
+        const dy = c.pos.y - hy;
+        if (dx * dx + dy * dy + dz * dz < (h.r + 4) ** 2) hit = { kind: "float", x: hx, z: hz };
       } else if (h.kind === "mine") {
         const dy = c.pos.y - hy;
         if (dx * dx + dy * dy + dz * dz < (h.r + 5) ** 2) {

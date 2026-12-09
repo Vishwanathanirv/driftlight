@@ -8,6 +8,7 @@ export const CAUSES: Record<string, Cause> = {
   spire: { what: "You hit a spire", tip: "Spires rise from the ground. Fly over or around them." },
   orbit: { what: "Orbiting spikes got you", tip: "They circle a point. Wait for the gap." },
   mine: { what: "A mine caught you", tip: "Mines drift toward you. Keep moving, never hover." },
+  float: { what: "You hit a drifting rock", tip: "They hang in the air and bob. Fly around or over." },
   curtain: { what: "You crossed a light curtain", tip: "Curtains blink. Cross when they go dark." },
   wall: { what: "You hit something solid", tip: "Towers, buildings and crystals are solid. Trees and posts only break." },
   hush: { what: "The Hush reached you", tip: "It comes when you linger. Keep flying, or rest in a lit lantern's glow." },
