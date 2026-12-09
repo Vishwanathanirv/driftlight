@@ -198,7 +198,7 @@ export class Post {
     u.uTime.value = time;
     u.uNear.value = camera.near;
     u.uFar.value = camera.far;
-    u.uPixel.value = s.pixel;
+    u.uPixel.value = 1;
     u.uLevels.value = s.levels;
     u.uOutline.value = s.outline;
     u.uHatch.value = s.hatch;
