@@ -347,3 +347,56 @@ const SECRETS: [string, string][] = [
   ["The Blue Silence", "Where the lights go to rest. Do not wake them. Wave."],
 ];
 SECRETS.forEach(([title, text], i) => LORE[i].landmarks.push({ title, text }));
+
+// The Mirror Dunes and the Sky Market, before the Still Point.
+LORE.splice(10, 0,
+  {
+    keeper: {
+      name: "Aunt Glint",
+      lines: ["Two suns, and neither will say which one is real.", "Do not look for shadows. Look for the one that blinks first.", "The oasis moved. It does that when it is tired of being found."],
+      ask: "Which sun is real?",
+      replies: [
+        { label: "Pick the left", reply: "Bold. Wrong, but bold." },
+        { label: "Pick neither", reply: "Ah. A student." },
+      ],
+      gift: "A thimble of cool. Do not drink it all.",
+    },
+    landmarks: [
+      { title: "The Silver Well", text: "Bottomless, and unusually polite about it." },
+      { title: "Glasswalk Dune", text: "Footprints last here. They are shown to visitors." },
+      { title: "The Second Sun's Chair", text: "Empty. Slightly warm. Do not sit." },
+      { title: "Mirage Oasis", text: "Real on Tuesdays." },
+      { title: "Salted Compass", text: "Points at whichever sun is winning." },
+      { title: "Heatwave Chapel", text: "Built from shimmer, by nobody, in a hurry." },
+      { title: "The Shadow That Stayed", text: "Everything here is reflected. This is the thing doing the reflecting." },
+    ],
+    whispers: ["Silver is just sand that practised.", "The horizon is a rumour you can ride into.", "Two suns means a double dawn, and double regrets.", "Shade here is on loan."],
+  },
+  {
+    keeper: {
+      name: "Madam Tally",
+      lines: ["Browse freely. Anything you break, you are now selling.", "Every stall hangs from a rope, and every rope hangs from a rumour.", "The bell stopped. Nobody wants to be the one to ring it."],
+      ask: "Who rings the bell?",
+      replies: [
+        { label: "Offer to ring it", reply: "A volunteer. How rare. How suspicious." },
+        { label: "Ask the price", reply: "Everything. Pay in stories." },
+      ],
+      gift: "A small receipt for something you cannot remember buying.",
+    },
+    landmarks: [
+      { title: "The Hanging Stall", text: "Sells ropes. Hangs by one." },
+      { title: "Lantern Auction", text: "Going once. Going twice. Gone, for no reason." },
+      { title: "The Bargain Cloud", text: "Everything is half off, because half of everything is missing." },
+      { title: "Brass Scales", text: "They weigh your mood. Today you are heavy with maybe." },
+      { title: "Spice Kite", text: "Smells of far places and honest mistakes." },
+      { title: "Bell Tower, Unrung", text: "The bell is waiting for someone brave or rude." },
+      { title: "The Free Stall", text: "The one stall that gives things away. It is deeply unpopular." },
+    ],
+    whispers: ["Prices rise with the wind.", "Never haggle with a cloud.", "The best deals fall off the back of a balloon.", "Count your ropes."],
+  },
+);
+ARRIVALS.splice(10, 0, "Silver sand, two suns, and a horizon that answers back.", "A market in the sky, and the sky is open late.");
+CHAPTERS.splice(10, 0,
+  { act: "Act XI · The Glare", wrong: "Both suns are rising at once", held: "One sun yields. The shadows line up, relieved." },
+  { act: "Act XII · The Bell", wrong: "The closing bell is stuck between rings", held: "The bell rings. Every stall exhales." },
+);

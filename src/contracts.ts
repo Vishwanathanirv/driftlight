@@ -30,4 +30,9 @@ CONTRACTS.splice(8, 0,
   [C("Curtain Call", "Fly the light rings.", "hoops", 0), C("Hold the Glow", "Keep the aurora lit.", "defend", 0.3), C("Northern Duel", "A duel in the cold.", "duel", 0.55), C("Midnight Sun", "Rings, faster, through the glow.", "hoops", 0.85)],
 );
 
+CONTRACTS.splice(10, 0,
+  [C("First Glint", "One lap between two suns.", "race", 0), C("Mirage Tail", "Follow the one that casts a shadow.", "chase", 0.3), C("Silver Escape", "Outrun the heat wall.", "escape", 0.55), C("Noon Twice", "The fastest lap under both suns.", "race", 0.8)],
+  [C("Opening Bell", "Fly the rings through the stalls.", "hoops", 0), C("Rush Order", "Pick up and drop before dusk.", "courier", 0.3), C("Haggle Code", "Read the price pattern.", "sequence", 0.55), C("Closing Time", "Two drops, one bell.", "courier", 0.8)],
+);
+
 export const contractReward = (n: number): number => 30 + 20 * n;

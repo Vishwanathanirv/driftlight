@@ -89,6 +89,11 @@ function widen9<T>(a: unknown, fill: T): unknown {
   return Array.isArray(a) && a.length === 9 ? [...a.slice(0, 8), fill, fill, a[8]] : a;
 }
 
+/** Saves with eleven slots (before the Mirror Dunes and the Sky Market): the Still Point slides to the end once more. */
+function widen11<T>(a: unknown, fill: T): unknown {
+  return Array.isArray(a) && a.length === 11 ? [...a.slice(0, 10), fill, fill, a[10]] : a;
+}
+
 export function clean(raw: unknown): Save {
   const r = (raw && typeof raw === "object" ? raw : {}) as Partial<Save>;
   const old = Array.isArray(r.got) && r.got.length === 7;
@@ -108,6 +113,15 @@ export function clean(raw: unknown): Save {
     r.contracts = widen9(r.contracts, 0) as number[];
     r.at = null;
     if (Array.isArray(r.found)) r.found = r.found.map((s) => (typeof s === "string" ? s.replace(/^8:/, "10:") : s));
+  }
+  if (Array.isArray(r.got) && r.got.length === 11) {
+    r.got = widen11(r.got, 0) as number[];
+    r.gates = widen11(r.gates, false) as boolean[];
+    r.keeper = widen11(r.keeper, false) as boolean[];
+    r.lit = widen11(r.lit, false) as boolean[];
+    r.contracts = widen11(r.contracts, 0) as number[];
+    r.at = null;
+    if (Array.isArray(r.found)) r.found = r.found.map((s) => (typeof s === "string" ? s.replace(/^10:/, "12:") : s));
   }
   const f = fresh();
   const at = r.at && typeof r.at === "object" && [r.at.x, r.at.y, r.at.z, r.at.yaw].every((n) => typeof n === "number" && Number.isFinite(n)) ? { x: r.at.x, y: Math.min(900, Math.max(5, r.at.y)), z: r.at.z, yaw: r.at.yaw } : null;

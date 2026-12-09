@@ -1,8 +1,8 @@
 # Driftlight
 
-A 3D game that never ends the way you expect. Cross eleven places, each with its own look, motion, craft and sound. Something is always about to interrupt.
+A 3D game that never ends the way you expect. Cross thirteen places, each with its own look, motion, craft and sound. Something is always about to interrupt.
 
-Ten lanterns, then the Still Point. One hit ends the run, after one warning from the Aegis. You come back in the same world.
+Twelve lanterns, then the Still Point. One hit ends the run, after one warning from the Aegis. You come back in the same world.
 
 ## Every journey is different
 
@@ -12,7 +12,7 @@ One seed per journey picks, for each world:
 - the cuts the camera director makes (12 cameras)
 - the craft's livery
 
-Eleven crafts, one per place: paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, space shuttle, dragon, ink gull, light sled, lantern orb. The Slow Orbit has low gravity under a black sky; the Ember Spine is a dragon ridge with lava lakes. The journal shows every world and your progress; portals are the only way between them.
+Thirteen places, eleven crafts (the Mirror Dunes and the Sky Market borrow the shard kite and the shuttle): paper crane, leaf skiff, shard kite, quill, brass ornithopter, hoverboard, space shuttle, dragon, ink gull, light sled, lantern orb. The Slow Orbit has low gravity under a black sky; the Ember Spine is a dragon ridge with lava lakes. The journal shows every world and your progress; portals are the only way between them.
 
 ## Verses
 
@@ -28,6 +28,8 @@ Every world plays its own genre. Cross a border and the handling changes.
 | Neon Canals | Courier | Delivery: pick up, two drops, clock resets |
 | Ink Gardens | Brush Run | Race one stroke through pale hills |
 | Aurora Reach | Aurora Glide | Ride the light |
+| Mirror Dunes | Mirage Run | Chase the real sun under two suns |
+| Sky Market | Market Dash | Deliver before the bell |
 | Still Point | Free roam | Sky Course |
 
 Jobs start when you fly into a contact beam. They play in the world, with no separate screens. A failed job costs the job. Lethal things end the run.

@@ -121,6 +121,8 @@ export class Hazards {
       [0x2a1410, 0xff6a1a, 0.6],
       [0xe8e4dc, 0xff3b30, 0.5],
       [0xcfeeff, 0x5cffc8, 0.55],
+      [0xe6eef8, 0x8fd0ff, 0.5],
+      [0x6a4a2a, 0xffb347, 0.55],
       [0xf4f4f8, 0xffffff, 0.3],
     ];
     const [c, e, i] = set[Math.min(place, set.length - 1)];

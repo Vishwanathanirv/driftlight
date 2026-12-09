@@ -131,6 +131,14 @@ const DEFS: Def[] = [
   { place: 9, parts: [{ geo: new THREE.OctahedronGeometry(0.5, 0).translate(0, 0.5, 0), emissive: 0x9af0ff, emissiveIntensity: 0.45, opacity: 0.85, motion: "breathe", roughness: 0.2, metalness: 0.2 }], density: 0.22, size: [8, 24], height: [24, 90], minH: 6, palette: [0xcfeeff, 0xa8e0ff, 0x9af0e0] },
   { place: 9, parts: [{ geo: merged([[cyl(0.05, 0.09, 5, 0, 0.6), 0x6a7a8a], [cone(0.5, 5, 0.35, 0.65), 0xffffff]]), motion: "sway" }], density: 0.5, size: [6, 14], height: [10, 26], minH: 3, palette: [0xffffff, 0xe6f4ff, 0xcfe8f8] },
   { place: 9, parts: [{ geo: new THREE.IcosahedronGeometry(0.5, 0), emissive: 0x7cffd8, emissiveIntensity: 1.8, motion: "breathe" }], density: 0.45, size: [1.4, 3], height: [1.4, 3], lift: [8, 70], palette: [0x7cffd8, 0x9af0ff, 0xc8ffa8], per: 2 },
+  // ---- Mirror Dunes: mirror shards, silver spires, heat orbs
+  { place: 10, parts: [{ geo: box(0.2, 1, 1), motion: "still", metalness: 0.9, roughness: 0.1 }], density: 0.15, size: [14, 34], height: [20, 70], minH: 2, palette: [0xdfe9f5, 0xbcd0e8, 0xf0f6ff] },
+  { place: 10, parts: [{ geo: cone(0.5, 6, 0, 1), motion: "sway", metalness: 0.6, roughness: 0.3 }], density: 0.4, size: [5, 14], height: [12, 40], minH: 2, palette: [0xe6eef8, 0xc8d6e6, 0xaebfd4] },
+  { place: 10, parts: [{ geo: new THREE.IcosahedronGeometry(0.5, 0), emissive: 0xfff0c0, emissiveIntensity: 1.6, motion: "breathe" }], density: 0.3, size: [2, 5], height: [2, 5], lift: [10, 80], palette: [0xfff0c0, 0xffe0a0], per: 2 },
+  // ---- Sky Market: stalls, lantern balloons, towers
+  { place: 11, parts: [{ geo: merged([[box(1, 0.6, 1, 0), 0xc9803f], [cone(0.8, 4, 0.6, 0.5), 0xff6a3a]]), motion: "sway" }], density: 0.22, size: [10, 20], height: [12, 26], minH: 5, palette: [0xffffff, 0xffe0c0, 0xffc890] },
+  { place: 11, parts: [{ geo: new THREE.SphereGeometry(0.5, 8, 6), emissive: 0xffb347, emissiveIntensity: 1.2, motion: "breathe" }], density: 0.5, size: [3, 7], height: [4, 9], lift: [20, 120], palette: [0xffb347, 0xff7a5a, 0xffd36a], per: 3 },
+  { place: 11, parts: [{ geo: cyl(0.4, 0.5, 6, 0, 1), motion: "still", windows: [0xffd27a] }], density: 0.1, size: [16, 30], height: [60, 140], minH: 8, palette: [0xe9c9a0, 0xd8b080] },
   // ---- Still Point: monoliths, arches, floating discs
   { place: STILL, parts: [{ geo: box(1, 1, 1), motion: "still" }], density: 0.1, size: [4, 9], height: [30, 120], minH: 4, palette: [0xf2f4f8, 0xc9ced8, 0x8a92a0] },
   { place: STILL, parts: [{ geo: new THREE.TorusGeometry(0.5, 0.05, 6, 16, Math.PI).translate(0, 0.5, 0), motion: "still", emissive: 0xffffff, emissiveIntensity: 0.1 }], density: 0.04, size: [50, 110], height: [50, 110], minH: 4, palette: [0xf2f4f8, 0xd8dce4] },

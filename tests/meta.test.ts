@@ -101,8 +101,8 @@ import { NEED as N } from "../src/game";
 
 describe("eight worlds and the still point", () => {
   it("keeps every per-world table the same length", () => {
-    expect(STILL).toBe(10);
-    expect(PLACE_COUNT).toBe(11);
+    expect(STILL).toBe(12);
+    expect(PLACE_COUNT).toBe(13);
     expect(V).toHaveLength(PLACE_COUNT);
     expect(L).toHaveLength(PLACE_COUNT);
     expect(N).toHaveLength(PLACE_COUNT);
@@ -123,23 +123,23 @@ describe("eight worlds and the still point", () => {
   });
   it("moves an old seven-slot save so the Still Point stays last", () => {
     const old = clean({ got: [1, 2, 3, 4, 5, 6, 9], lit: [true, false, false, false, false, false, true], gates: [], keeper: [], found: ["6:1", "0:2"], at: { x: 1, y: 100, z: 2, yaw: 0 } });
-    expect(old.got).toHaveLength(11);
-    for (const i of [6, 7, 8, 9]) expect(old.got[i]).toBe(0);
-    expect(old.got[10]).toBe(9);
-    expect(old.lit[10]).toBe(true);
-    expect(old.found).toContain("10:1");
+    expect(old.got).toHaveLength(13);
+    for (const i of [6, 7, 8, 9, 10, 11]) expect(old.got[i]).toBe(0);
+    expect(old.got[12]).toBe(9);
+    expect(old.lit[12]).toBe(true);
+    expect(old.found).toContain("12:1");
     expect(old.at).toBeNull();
   });
 });
 
 it("moves a nine-slot save so the Still Point stays last", () => {
   const nine = clean({ got: [1, 2, 3, 4, 5, 6, 7, 8, 9], lit: [true, true, false, false, false, false, false, false, true], gates: [], keeper: [], contracts: [4, 0, 0, 0, 0, 0, 0, 0, 0], found: ["8:2", "3:1"], at: { x: 1, y: 100, z: 2, yaw: 0 } });
-  expect(nine.got).toHaveLength(11);
+  expect(nine.got).toHaveLength(13);
   expect(nine.got[8]).toBe(0);
-  expect(nine.got[9]).toBe(0);
-  expect(nine.got[10]).toBe(9);
-  expect(nine.lit[10]).toBe(true);
-  expect(nine.found).toContain("10:2");
+  expect(nine.got[11]).toBe(0);
+  expect(nine.got[12]).toBe(9);
+  expect(nine.lit[12]).toBe(true);
+  expect(nine.found).toContain("12:2");
   expect(nine.contracts[0]).toBe(4);
   expect(nine.at).toBeNull();
 });

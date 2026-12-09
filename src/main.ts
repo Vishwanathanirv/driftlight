@@ -1586,6 +1586,7 @@ const SEA_COLORS: [number, number][] = [
   [0x20242c, 0x8a93a2],
 ];
 SEA_COLORS.splice(8, 0, [0x1c1c20, 0x8a8a92], [0x0f3a5a, 0x7ae8d0]);
+SEA_COLORS.splice(10, 0, [0x4a6a8a, 0xc8dcf0], [0x8a5a2a, 0xffd09a]);
 const waterC = SEA_COLORS.map(([a, b]) => ({ deep: new THREE.Color(a), shallow: new THREE.Color(b) }));
 function tintWater(ww: readonly number[]): void {
   const d = water.uniforms.uDeep.value as THREE.Color;

@@ -13,6 +13,7 @@ export const MOOD = [
   { key: 0, pad: 1.0, bass: 0.3, drums: 0.0, arp: 0.2, lead: 1.0 },
 ];
 MOOD.splice(8, 0, { key: -3, pad: 0.6, bass: 0.5, drums: 0.5, arp: 0.7, lead: 0.4 }, { key: 7, pad: 1.0, bass: 0.3, drums: 0.1, arp: 0.6, lead: 0.9 });
+MOOD.splice(10, 0, { key: 2, pad: 0.8, bass: 0.4, drums: 0.3, arp: 0.7, lead: 0.7 }, { key: -1, pad: 0.7, bass: 0.6, drums: 0.5, arp: 0.8, lead: 0.5 });
 
 /** Four bars: i, VI, III, VII, as roots (semitones) and chord tones. */
 const BARS: { root: number; tones: number[] }[] = [

@@ -8,7 +8,7 @@ import { MOOD } from "../src/music";
 
 describe("every world has all its parts", () => {
   it("keeps every table the same length as the worlds", () => {
-    expect(PLACE_COUNT).toBe(11);
+    expect(PLACE_COUNT).toBe(13);
     expect(STILL).toBe(PLACE_COUNT - 1);
     for (const t of [LORE, ARRIVALS, CHAPTERS, VERSES, CONTRACTS, NEED, MOOD]) expect(t.length).toBe(PLACE_COUNT);
   });

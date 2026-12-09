@@ -40,3 +40,8 @@ VERSES.splice(8, 0,
   { genre: "Brush Run", mode: "hover", jobs: ["race", "courier", "chase"], hint: "One stroke. Do not lift." },
   { genre: "Aurora Glide", mode: "glide", jobs: ["hoops", "defend", "duel"], hint: "Ride the light" },
 );
+
+VERSES.splice(10, 0,
+  { genre: "Mirage Run", mode: "hover", jobs: ["race", "chase", "escape"], hint: "Chase the real sun" },
+  { genre: "Market Dash", mode: "glide", jobs: ["courier", "hoops", "sequence"], hint: "Deliver before the bell" },
+);

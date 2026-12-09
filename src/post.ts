@@ -102,7 +102,10 @@ void main(){
   }
   if (uLevels > 0.5) {
     float dth = uPixel > 1.01 ? (bayer(frag) - 0.5) * 0.9 / uLevels : 0.0;
-    col = floor((col + dth) * uLevels + 0.5) / uLevels;
+    // Bands on brightness, not on each colour channel: the hue stays true, so no world turns garish.
+    float lm = dot(col, vec3(0.299, 0.587, 0.114));
+    float lq = (floor(clamp(lm + dth, 0.0, 0.999) * uLevels) + 0.5) / uLevels;
+    col *= lq / max(lm, 0.03);
   }
   col *= 1.0 - uScan * (0.10 + 0.10*sin(gl_FragCoord.y*3.14159));
   col = (col - 0.5) * uContrast + 0.5;

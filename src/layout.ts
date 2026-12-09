@@ -17,13 +17,13 @@ const at = (i: number, ang: number, r: number, lift: number): Pt => {
 /** The lantern of each place stands at its middle. */
 export const beaconPos = (i: number): Pt => at(i, 0, 0, 0);
 /** Six landmarks in every world, and a seventh that is a secret: farther out, worth shine. The Still Point keeps three. */
-export const LANDMARKS = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 3];
+export const LANDMARKS = [7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 7, 3];
 export const SECRET = 6;
 
 /** Six landmarks in a loose ring round the lantern. */
 export function landmarkPos(i: number, k: number): Pt {
   const ang = (k / LANDMARKS[i]) * Math.PI * 2 + hash2(i, 5, 71) * 2;
-  const r = i === STILL ? 330 + k * 110 : k === SECRET ? 900 + 240 * hash2(i, k, 97) : 620 + 520 * hash2(i, k, 73);
+  const r = i === STILL ? 330 + k * 110 : k === SECRET ? 860 + 130 * hash2(i, k, 97) : 600 + 400 * hash2(i, k, 73);
   return at(i, ang, r, 0);
 }
 

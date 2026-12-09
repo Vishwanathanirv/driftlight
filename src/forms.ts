@@ -388,7 +388,7 @@ export function buildForms(accent: THREE.Color): Forms {
 
   let pop = 1;
   /** The Ink Gardens and the Aurora Reach each have their own craft (9 and 10); the Still Point keeps form 8. */
-  const srcOf = (k: number): number => (k === PLACE_COUNT - 1 ? 8 : k === 8 ? 9 : k === 9 ? 10 : k);
+  const srcOf = (k: number): number => (k === PLACE_COUNT - 1 ? 8 : k === 8 ? 9 : k === 9 ? 10 : k === 10 ? 2 : k === 11 ? 6 : k);
   const api: Forms = {
     group,
     pose,
