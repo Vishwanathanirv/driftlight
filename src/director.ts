@@ -18,7 +18,7 @@ export const LENSES: Lens[] = [
   { id: "fable", name: "Fable", mix: 0.7, set: { bloom: 0.75, contrast: 0.9, sat: 1.12, outline: 0, grain: 0.02, vignette: 0.12, levels: 0, hatch: 0 }, tint: [1.06, 1, 0.92] },
   { id: "cel", name: "Cel", mix: 0.8, set: { levels: 5, outline: 1, sat: 1.3, bloom: 0.2, grain: 0, hatch: 0 } },
   { id: "idol", name: "Idol", mix: 0.65, set: { chroma: 0.55, bloom: 0.9, sat: 1.35, contrast: 1.08, vignette: 0.1 }, tint: [1.12, 0.9, 1.2], beat: true },
-  { id: "noir", name: "Noir", mix: 0.85, set: { sat: 0.08, contrast: 1.3, grain: 0.14, hatch: 0.25, vignette: 0.45, bloom: 0.2 }, tint: [1, 1, 1.04] },
+  { id: "noir", name: "Noir", mix: 0.85, set: { sat: 0.08, contrast: 1.12, grain: 0.1, hatch: 0.25, vignette: 0.45, bloom: 0.2 }, tint: [1, 1, 1.04] },
   { id: "vhs", name: "Tape", mix: 0.75, set: { scan: 0.6, chroma: 0.5, glitch: 0.12, grain: 0.1, sat: 1.15, bloom: 0.4 }, tint: [1.05, 1, 1.08] },
   { id: "wash", name: "Wash", mix: 0.8, set: { boil: 0.6, levels: 9, sat: 0.9, grain: 0.05, outline: 0.3 }, tint: [1.04, 1.02, 0.98] },
   { id: "pixel", name: "Pixel", mix: 0.9, set: { pixel: 3, levels: 7, sat: 1.2, outline: 0, hatch: 0 } },

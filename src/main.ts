@@ -170,7 +170,7 @@ const ui = new UI(
         applyUpgrades();
         store(save);
       } else sound.hit("lose");
-      ui.openJournal(save, true);
+      ui.openJournal(save, true, dominant(weights(craft.pos.x, craft.pos.z, w)));
     },
     rewind: () => rewind(),
     fire: (on) => {
@@ -287,7 +287,7 @@ function travelTo(i: number): void {
 
 function toggleJournal(open: boolean): void {
   journalOpen = open;
-  ui.openJournal(save, open);
+  ui.openJournal(save, open, dominant(weights(craft.pos.x, craft.pos.z, w)));
 }
 
 // ---------------------------------------------------------------- story beats

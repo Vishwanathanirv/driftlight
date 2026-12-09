@@ -1,6 +1,6 @@
 import "./style.css";
 import { PLACES, PLACE_COUNT, STILL } from "./places";
-import { LORE, type Reply } from "./story";
+import { ARRIVALS, LORE, type Reply } from "./story";
 import type { Save } from "./save";
 import { CAMERAS } from "./craft";
 import { NEED } from "./game";
@@ -85,7 +85,7 @@ export class UI {
       <div class="choices" id="choices"></div>
       <p class="hint" id="hint"></p>
       <p class="toast" id="toast"></p>
-      <div class="ptitle" id="ptitle"><h2></h2><p></p></div>
+      <div class="ptitle" id="ptitle"><small></small><h2></h2><p></p><b class="cap"></b></div>
       <div class="card" id="card"><small></small><h3></h3><p></p></div>
       <div class="journal" id="journal"></div>
       <div class="over" id="over"></div>
@@ -352,6 +352,8 @@ export class UI {
     this.ptitle.className = "ptitle";
     $("h2", this.ptitle).textContent = p.name;
     $("p", this.ptitle).textContent = p.line;
+    $("small", this.ptitle).textContent = `Universe U-${String(i + 1).padStart(2, "0")} · ${VERSES[i].genre}`;
+    $(".cap", this.ptitle).textContent = ARRIVALS[i];
     void this.ptitle.offsetWidth;
     this.ptitle.classList.add(`t-${p.id}`, "on");
     this.setAccent(p.accent);
@@ -450,32 +452,60 @@ export class UI {
     this.fadeEl.classList.toggle("on", on);
   }
 
-  openJournal(save: Save, open: boolean): void {
+  private jTab = 0;
+  private jLast: { save: Save; here: number } | null = null;
+
+  /** The command deck: one panel at a time, so nothing is listed that you are not looking at. */
+  openJournal(save: Save, open: boolean, here = this.jLast?.here ?? 0): void {
     if (!open) {
       this.journalEl.classList.remove("on");
       return;
     }
-    let found = 0;
-    const cols = PLACES.map((p, i) => {
-      const items = LORE[i].landmarks.map((l, k) => {
-        const got = save.found.includes(`${i}:${k}`);
-        if (got) found++;
-        return got ? `<li>${l.title}<small>${l.text}</small></li>` : `<li class="no">Not yet found</li>`;
-      });
-      const st = i === PLACE_COUNT - 1 ? (save.ended ? "The weather listened" : "Closed until eight lanterns burn") : save.lit[i] ? "Lantern lit" : `Sparks ${Math.min(save.got[i], NEED[i])}/${NEED[i]} · Gates ${save.gates[i] ? "done" : "open"} · Keeper ${save.keeper[i] ? "heard" : "waiting"}`;
-      const ct = CONTRACTS[i].length
-        ? `<div class="ct">${CONTRACTS[i].map((c, n) => `<div class="${(save.contracts[i] ?? 0) > n ? "got" : (save.contracts[i] ?? 0) === n ? "now" : ""}"><b>${n + 1}. ${c.title}</b><small>${c.brief}</small></div>`).join("")}</div>`
-        : "";
-      return `<div class="jp" style="--ac:${p.accent}"><h3>${p.name}</h3><div class="st">${st}</div>${ct}<ul>${items.join("")}</ul></div>`;
-    });
-    this.journalEl.innerHTML = `<button class="btn jclose" id="jc">Close</button><button class="btn jshare" id="jsh">Share</button><h2>Journal</h2><div class="jmulti"><h3>Multiverse</h3>${PLACES.map((p, i) => {
-      const open = i !== PLACE_COUNT - 1 || save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);
-      return `<div class="wd" style="--ac:${p.accent}"><b>${p.name}</b><small>${VERSES[i].genre}</small>${open ? `<button class="btn" data-go="${i}">Travel</button>` : "<em>Sealed</em>"}</div>`;
-    }).join("")}</div><div class="sub">${found} found · ${save.lit.slice(0, STILL).filter(Boolean).length} of ${STILL} lanterns lit · ${Math.round(save.time / 60)} min in the air · ${save.shine} shine · ${save.done} gigs done · ${save.deeds.filter((d) => d.startsWith("r:")).length} relics · ${save.deeds.filter((d) => d.startsWith("b:")).length} braziers</div><div class="jgigs">${save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("")}</div><div class="jshop jguide"><h3>Field guide</h3>${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div><div class="jshop"><h3>Workshop</h3>${UPGRADES.map((u) => {
-      const l = level(save, u.id);
-      const p = price(save, u.id);
-      return `<div class="up"><b>${u.name}</b><small>${u.text} Now ${u.note[l]}${p !== null ? ", next " + u.note[l + 1] : ""}</small><span class="lv">${"●".repeat(l)}${"○".repeat(u.cost.length - l)}</span>${p === null ? '<em>Full</em>' : `<button class="btn" data-up="${u.id}" ${save.shine < p ? "disabled" : ""}>${p} shine</button>`}</div>`;
-    }).join("")}</div><div class="jmarks"><h3>Marks · ${save.marks.length}/${MARKS.length}</h3>${MARKS.map((m) => `<div class="${save.marks.includes(m.id) ? "got" : ""}"><b>${m.name}</b><small>${m.text}</small></div>`).join("")}</div><div class="jmedals"><h3>Medals</h3>${Object.entries(JOB_NAMES).map(([id, n]) => `<div><b>${n}</b><span>${["—", "Bronze", "Silver", "Gold"][save.medals[id] ?? 0]}</span></div>`).join("")}</div><div class="jgrid">${cols.join("")}</div>`;
+    this.jLast = { save, here };
+    const sealed = (i: number): boolean => i === PLACE_COUNT - 1 && !save.lit.slice(0, PLACE_COUNT - 1).every(Boolean);
+    const lit = save.lit.slice(0, STILL).filter(Boolean).length;
+    const found = save.found.length;
+    const tabs = ["Worlds", "Mission", "Loadout", "Codex", "Marks", "Guide"];
+    const rank = Math.min(9, Math.floor((lit * 2 + save.done / 3 + save.marks.length / 4) / 2));
+    const ranks = ["Drifter", "Courier", "Runner", "Seamrunner", "Stitcher", "Warden-proof", "Anchor", "Lightbearer", "Keystone", "Mythic"];
+    let body = "";
+    if (this.jTab === 0) {
+      body = `<div class="jw">${PLACES.map((p, i) => {
+        const need = NEED[i] || 1;
+        const pct = i === PLACE_COUNT - 1 ? (save.ended ? 100 : 0) : Math.round((100 * (save.lit[i] ? 1 : Math.min(save.got[i], need) / need)) * (save.lit[i] ? 1 : 0.85));
+        const state = sealed(i) ? "Sealed" : i === PLACE_COUNT - 1 ? (save.ended ? "Stitched" : "Open") : save.lit[i] ? "Anchored" : "Frayed";
+        return `<div class="jwc${i === here ? " here" : ""}${sealed(i) ? " off" : ""}" style="--ac:${p.accent}"><span class="uc">U-${String(i + 1).padStart(2, "0")}</span><b>${p.name.replace(/^The /, "")}</b><small>${VERSES[i].genre}</small><div class="bar"><i style="width:${pct}%"></i></div><span class="stt">${state}</span>${sealed(i) ? "" : i === here ? '<em>You are here</em>' : `<button class="btn" data-go="${i}">Travel</button>`}</div>`;
+      }).join("")}</div>`;
+    } else if (this.jTab === 1) {
+      const p = PLACES[here];
+      const ct = CONTRACTS[here].map((c, n) => {
+        const d = save.contracts[here] ?? 0;
+        return `<div class="${d > n ? "got" : d === n ? "now" : ""}"><b>${c.title}</b><small>${d >= n ? c.brief : "Locked"}</small></div>`;
+      }).join("");
+      const gigs = save.gigs.map((g) => `<div><span>${Math.floor(g.n)}/${g.t}</span>${gigText(g)}<em>+${g.r}</em></div>`).join("");
+      body = `<div class="jm" style="--ac:${p.accent}"><h3>${p.name}</h3><p>${save.lit[here] ? "The anchor holds. Fly on." : here === STILL ? "Everything you stitched is waiting here." : `Gather ${NEED[here]} sparks, fly the gates, hear the Keeper, then light the lantern.`}</p><div class="ct">${ct}</div></div><div class="jgigs">${gigs}</div>`;
+    } else if (this.jTab === 2) {
+      body = `<div class="jshop"><div class="bal">${save.shine} shine</div>${UPGRADES.map((u) => {
+        const l = level(save, u.id);
+        const pr = price(save, u.id);
+        return `<div class="up"><b>${u.name}</b><small>${u.text} Now ${u.note[l]}${pr !== null ? ", next " + u.note[l + 1] : ""}</small><span class="lv">${"●".repeat(l)}${"○".repeat(u.cost.length - l)}</span>${pr === null ? "<em>Full</em>" : `<button class="btn" data-up="${u.id}" ${save.shine < pr ? "disabled" : ""}>${pr}</button>`}</div>`;
+      }).join("")}</div>`;
+    } else if (this.jTab === 3) {
+      body = `<div class="jcx">${PLACES.map((p, i) => {
+        const got = LORE[i].landmarks.map((l, k) => (save.found.includes(`${i}:${k}`) ? `<li>${l.title}<small>${l.text}</small></li>` : "")).join("");
+        const n = LORE[i].landmarks.filter((_, k) => save.found.includes(`${i}:${k}`)).length;
+        return `<details style="--ac:${p.accent}"><summary>${p.name.replace(/^The /, "")}<span>${n}/${LORE[i].landmarks.length}</span></summary><ul>${got || "<li class='no'>Fly close to things to learn their story.</li>"}</ul></details>`;
+      }).join("")}</div>`;
+    } else if (this.jTab === 4) {
+      body = `<div class="jmk">${MARKS.map((m) => (save.marks.includes(m.id) ? `<div class="got"><b>${m.name}</b><small>${m.text}</small></div>` : `<div><b>?</b><small>Not earned</small></div>`)).join("")}</div><div class="jmedals">${Object.entries(JOB_NAMES).map(([id, n]) => `<div><b>${n}</b><span>${["—", "Bronze", "Silver", "Gold"][save.medals[id] ?? 0]}</span></div>`).join("")}</div>`;
+    } else {
+      body = `<div class="jshop jguide">${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div>`;
+    }
+    this.journalEl.innerHTML = `<div class="jhead"><div><h2>Multiverse</h2><div class="sub">${ranks[rank]} · ${lit}/${STILL} anchors · ${found} found · ${Math.round(save.time / 60)} min airborne · ${save.done} jobs</div></div><div class="jbtn"><button class="btn jshare" id="jsh">Share</button><button class="btn jclose" id="jc">Close</button></div></div><nav class="jtabs">${tabs.map((t, n) => `<button class="jt${n === this.jTab ? " on" : ""}" data-tab="${n}">${t}</button>`).join("")}</nav><div class="jbody">${body}</div>`;
+    this.journalEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
+      this.jTab = Number((b as HTMLElement).dataset.tab);
+      this.openJournal(save, true, here);
+    }));
     this.journalEl.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => this.h.travelTo(Number((b as HTMLElement).dataset.go))));
     this.journalEl.querySelectorAll("[data-up]").forEach((b) => b.addEventListener("click", () => this.h.buy((b as HTMLElement).dataset.up as string)));
     $("#jc").addEventListener("click", () => this.h.journal(false));

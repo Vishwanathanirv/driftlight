@@ -244,3 +244,21 @@ export const HINTS = {
 
 /** Short lines for the small moments. */
 export const CHEERS = ["Clean.", "Nicely threaded.", "Smooth.", "There it is.", "Effortless.", "Lovely line."];
+
+/** The multiverse frame: one caption per universe, in the voice of a comic narrator. Original writing. */
+export const SEAM = {
+  prologue: "Every universe has a seam. Yours is fraying. You are the courier who can cross it.",
+  epilogue: "Nine seams, stitched. The weather listened. Somewhere, a very patient hand folds the next world.",
+};
+
+export const ARRIVALS: string[] = [
+  "Universe one. The seam is loudest here: a world folded by someone who ran out of time.",
+  "Universe two. The dark is warm and the lanterns remember being people.",
+  "Universe three. Glass trees, and every one of them is listening.",
+  "Universe four. A library with no walls, only shelves and a lot of patience.",
+  "Universe five. Gears that keep time for a clock nobody can find.",
+  "Universe six. The city never stops raining, and the signs never stop arguing.",
+  "Universe seven. Gravity is optional here. The wells are not.",
+  "Universe eight. A dragon's spine, and the fire still means it.",
+  "The Still Point. Where every seam meets. Pull the thread.",
+];

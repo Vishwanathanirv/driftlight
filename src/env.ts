@@ -25,7 +25,7 @@ function mix(list: THREE.Color[], w: readonly number[], out: THREE.Color): THREE
 export class Env {
   readonly sky: THREE.Mesh;
   readonly sun = new THREE.DirectionalLight(0xffffff, 2);
-  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 0.75);
+  readonly hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
   readonly fog = new THREE.Fog(0xffffff, 50, 1500);
   readonly style: Style = { ...PLACES[0].style, tint: [1, 1, 1] };
   readonly sunDir = new THREE.Vector3(0.4, 0.5, 0.3).normalize();
@@ -80,7 +80,7 @@ export class Env {
     mix(skyHor, w, this.u.uHor.value as THREE.Color);
     mix(fogC, w, this.t0);
     const g = this.glow * 0.08;
-    this.fog.color.copy(this.t0).addScalar(g);
+    this.fog.color.copy(this.t0).addScalar(g + 0.03);
     this.u.uTime.value = t;
     let far = 0;
     let power = 0;
@@ -97,9 +97,12 @@ export class Env {
     this.fog.near = 40;
     this.fog.far = far;
     this.sun.color.copy(mix(sunC, w, this.t1));
-    this.sun.intensity = power * 0.62 * (1 + this.glow * 0.1);
+    this.sun.intensity = power * 0.8 * (1 + this.glow * 0.1);
     this.hemi.color.copy(mix(hemiS, w, this.t2));
     this.hemi.groundColor.copy(mix(hemiG, w, this.t1));
+    // Clarity floor: no world is ever too dark to read.
+    this.hemi.color.addScalar(0.1);
+    this.hemi.groundColor.addScalar(0.14);
     // The sun drifts slowly round the sky, never setting.
     const a = t * 0.01;
     this.sunDir.set(Math.cos(a) * 0.55, 0.5 + 0.12 * Math.sin(a * 1.7), Math.sin(a) * 0.55).normalize();

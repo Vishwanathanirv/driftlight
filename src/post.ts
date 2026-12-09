@@ -90,7 +90,9 @@ void main(){
   col = (col - 0.5) * uContrast + 0.5;
   float g = dot(col, vec3(0.299, 0.587, 0.114));
   col = mix(vec3(g), col, uSat) * uTint;
-  col *= 1.0 - uVignette * smoothstep(0.25, 0.95, length(vUv - 0.5) * 1.35);
+  // Clarity: a touch of exposure and lifted shadows, lighter vignette.
+  col = col * 1.12 + 0.04 * (1.0 - col);
+  col *= 1.0 - uVignette * 0.6 * smoothstep(0.25, 0.95, length(vUv - 0.5) * 1.35);
   col += (hash(gl_FragCoord.xy + uTime*61.0) - 0.5) * uGrain;
   col += uFlash;
   col *= uFade;
