@@ -26,6 +26,7 @@ export const LENSES: Lens[] = [
   { id: "imax", name: "Large Format", mix: 0.55, set: { bloom: 0.38, contrast: 1.1, grain: 0.05, vignette: 0.22, sat: 1.05 } },
   { id: "sumi", name: "Sumi", mix: 0.8, set: { sat: 0.3, contrast: 1.15, hatch: 0.5, outline: 0.8, levels: 5, grain: 0.05 }, tint: [1.02, 1, 0.97] },
   { id: "vapor", name: "Vapor", mix: 0.7, set: { bloom: 0.7, sat: 1.4, scan: 0.2, chroma: 0.25, contrast: 1.05 }, tint: [1.15, 0.88, 1.12] },
+  { id: "stylepbr", name: "Stylized PBR", mix: 0.8, set: { levels: 7, outline: 0.75, bloom: 0.55, contrast: 1.12, sat: 1.25, vignette: 0.2, grain: 0, hatch: 0 }, tint: [1.02, 1, 0.98] },
   { id: "cinema", name: "Cinematic", mix: 0.6, set: { bloom: 0.6, contrast: 1.15, sat: 1.05, vignette: 0.3, grain: 0.05 }, tint: [1.03, 1, 0.96] },
   { id: "glass", name: "Stained Glass", mix: 0.85, set: { levels: 4, outline: 1, sat: 1.6, bloom: 0.8, contrast: 1.15, hatch: 0 }, tint: [1, 1, 1.05] },
   { id: "lowpoly", name: "Low-Poly", mix: 0.8, set: { levels: 6, outline: 0.3, sat: 1.15, contrast: 1.05, grain: 0 } },
@@ -65,14 +66,16 @@ const LIVERIES = ["#ffd9a0", "#9be7ff", "#ff9bd5", "#b5ffb0", "#c9b5ff", "#ffb48
 export function variantsFor(seed: number): Variant[] {
   const r = mulberry32(seed || 1);
   const out: Variant[] = [];
-  const pool = LENSES.map((_, i) => i);
+  // The first world of every journey wears the house style: stylized PBR with cel-shaded bands. The rest are drawn at random.
+  const house = LENSES.findIndex((l) => l.id === "stylepbr");
+  const pool = LENSES.map((_, i) => i).filter((i) => i !== house);
   for (let i = pool.length - 1; i > 0; i--) {
     const j = Math.floor(r() * (i + 1));
     [pool[i], pool[j]] = [pool[j], pool[i]];
   }
   for (let i = 0; i < PLACE_COUNT; i++) {
     const cuts = [...CUTS].sort(() => r() - 0.5).slice(0, 5);
-    out.push({ lens: pool[i % pool.length], cuts, livery: LIVERIES[Math.floor(r() * LIVERIES.length)] });
+    out.push({ lens: i === 0 ? house : pool[(i - 1) % pool.length], cuts, livery: LIVERIES[Math.floor(r() * LIVERIES.length)] });
   }
   return out;
 }

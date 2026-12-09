@@ -58,6 +58,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## House style
+
+The first world of every journey wears Stylized PBR with cel-shaded bands: lit like a real material, drawn with bold bands and a clean ink edge. The other worlds draw their styles at random; L cycles all of them.
+
 ## Time-Echo
 
 Your last journey flies beside you as a pale, translucent glider, on the same clock: it is where you were at this moment last time. Fly close to it and your gust meter refills. It lives on your device only.
