@@ -801,7 +801,7 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   quests.push({ i, x: qx, y: qy, z: qz, jobs: jobList, mesh });
 }
 
-/** Cross to another world: mandala, halftone, white-out, and we are there. */
+/** Cross to another world: the gate opens, the iris closes, and we are there. */
 function travel(dest: number): void {
   gateCool = 14;
   events.cancel();

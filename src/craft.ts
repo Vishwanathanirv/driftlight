@@ -36,6 +36,8 @@ export class Craft {
   gust = 0.6;
   boosting = 0;
   private yawRate = 0;
+  private rollV = 0;
+  private pitchV = 0;
   readonly fwd = new THREE.Vector3();
   contact: Contact = { skim: false, water: false, ground: 0 };
   /** Set while the world edge is turning the craft back. */
@@ -60,6 +62,8 @@ export class Craft {
     this.yaw = yaw;
     this.pitch = 0;
     this.roll = 0;
+    this.rollV = 0;
+    this.pitchV = 0;
     this.speed = speed;
     this.updateFwd();
   }
@@ -114,6 +118,8 @@ export class Craft {
     this.yaw = yaw;
     this.pitch = -0.05;
     this.roll = 0;
+    this.rollV = 0;
+    this.pitchV = 0;
     this.speed = V_CRUISE;
     this.updateFwd();
   }
@@ -128,17 +134,24 @@ export class Craft {
       this.ground(dt, inp);
       return;
     }
-    // Steering: the turn rate eases off a little at speed, and the nose settles to a glide when you let go.
-    const sn = clamp((this.speed - V_MIN) / (V_MAX - V_MIN), 0, 1);
-    const rateT = inp.steer * (1.5 - 0.5 * sn);
-    this.yawRate += (rateT - this.yawRate) * (1 - Math.exp(-dt * 5));
-    this.yaw -= this.yawRate * dt;
-    if (Math.abs(inp.pitch) > 0.01) this.pitch += inp.pitch * 1.15 * dt;
-    else this.pitch += (-0.07 - this.pitch) * (1 - Math.exp(-dt * 0.9));
-    this.pitch = clamp(this.pitch, -1.15, 0.95);
-    // Speed: diving gains it, climbing spends it, and it relaxes to a cruise so it never stalls.
+    // Flight model. The craft banks to turn (a coordinated turn: yaw rate = g tan(bank) / speed), so it turns
+    // tighter when slow and wider when fast. Bank and pitch have inertia, so nothing snaps.
     const cruise = inp.slow ? V_MIN + 8 : V_CRUISE;
-    let dv = -Math.sin(this.pitch) * 46 * air.pull + (cruise - this.speed) * (this.speed > cruise ? 0.22 : 0.5);
+    const bankT = -inp.steer * 0.78;
+    this.rollV += (30 * (bankT - this.roll) - 9 * this.rollV) * dt;
+    this.roll += this.rollV * dt;
+    this.yawRate = (-72 * Math.tan(this.roll)) / Math.max(this.speed, V_MIN);
+    this.yaw -= this.yawRate * dt;
+    // Pitch: input sets a rate that is eased in. A banked turn loses lift, so the nose sinks; near stall speed it drops by itself.
+    const load = 1 / Math.max(0.5, Math.cos(this.roll));
+    const lowV = clamp(1 - this.speed / (V_MIN * 1.3), 0, 1);
+    const authority = clamp(0.55 + 0.45 * (this.speed / cruise), 0.55, 1.1);
+    const rateWant = inp.pitch * 1.1 * authority - (load - 1) * 0.5 - lowV * lowV * 3.2 + (Math.abs(inp.pitch) > 0.01 ? 0 : (-0.07 - this.pitch) * 0.9);
+    this.pitchV += (rateWant - this.pitchV) * (1 - Math.exp(-dt * 7));
+    this.pitch = clamp(this.pitch + this.pitchV * dt, -1.15, 0.95);
+    // Speed: gravity along the flight path, drag that grows with the square of speed (and with load in a turn), thrust that holds the cruise.
+    const ratio = this.speed / cruise;
+    let dv = -Math.sin(this.pitch) * 46 * air.pull + 22 * (1 - ratio * ratio * load * load);
     if (inp.boost && this.gust > 0.02) {
       dv += 70;
       this.gust = Math.max(0, this.gust - dt * 0.22);
@@ -180,7 +193,6 @@ export class Craft {
       if (this.pitch < 0) this.pitch *= Math.exp(-dt * 6);
       if (!water) this.speed = Math.max(V_MIN, this.speed - dt * 12);
     }
-    this.roll += (-this.yawRate * 0.62 - this.roll) * (1 - Math.exp(-dt * 6));
   }
 }
 

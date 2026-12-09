@@ -52,7 +52,7 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 - Destinations: three white beacons per world, reached in turn. Each is a checkpoint.
 - F fires a pulse in every world that breaks mines and orbiting spikes. In the Slow Orbit two Corps wingmen clear what comes at you.
-- Portals are star-shaped doorways. The crossing opens a star over halftone and a white-out.
+- Portals are space-stone gates: a ring of crackling blue light round a black vortex. The crossing opens the gate, closes an iris, and opens it again on the new world.
 
 Online play is not built: it needs a server.
 
