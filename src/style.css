@@ -398,3 +398,6 @@ body.big .journal { zoom: 1.15; }
 .rwm.ready i { background: #ffe9b0; box-shadow: 0 0 10px rgba(255, 216, 107, 0.9); }
 .rwm.ready kbd { border-color: #ffd86b; box-shadow: 0 0 8px rgba(255, 216, 107, 0.6); }
 @media (pointer: coarse) { .rwm kbd { display: none; } }
+.mk { background: rgba(15, 18, 25, 0.55); padding: 3px 9px; border-radius: 999px; }
+.mk.off { opacity: 0.75; }
+.card { background: rgba(11, 15, 20, 0.78); }
