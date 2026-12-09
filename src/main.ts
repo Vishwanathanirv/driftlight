@@ -478,11 +478,14 @@ canvas.addEventListener("lostpointercapture", release);
 
 /** The five views worth having. The cinematic director and the odd angles are gone. */
 const CHOICE_CAMS: CamMode[] = ["chase", "wide", "low", "cockpit", "top"];
-/** L: step through every art style, then back to the random one each world draws. */
-let lensForce = -1;
+/** Fable is the clearest picture and the default. Each lit lantern opens three more styles. */
+let lensForce = 0;
+const lensesOpen = (): number => Math.min(LENSES.length, 4 + 3 * game.litCount());
+/** L: step through the styles you have opened. */
 function cycleLens(): void {
-  lensForce = lensForce + 1 >= LENSES.length ? -1 : lensForce + 1;
-  ui.toast(lensForce < 0 ? "Style · random" : `Style · ${LENSES[lensForce].name}`, 1600);
+  const open = lensesOpen();
+  lensForce = lensForce + 1 >= open ? 0 : lensForce + 1;
+  ui.toast(`Style · ${LENSES[lensForce].name} · ${open} of ${LENSES.length} open${open < LENSES.length ? ". Light lanterns for more" : ""}`, 1800);
 }
 function cycleCam(): void {
   const order: string[] = [...CHOICE_CAMS];
@@ -1048,6 +1051,30 @@ for (let i = 0; i < PLACE_COUNT; i++) {
   mesh.position.set(qx, qy, qz);
   scene.add(mesh);
   quests.push({ i, x: qx, y: qy, z: qz, jobs: jobList, mesh });
+}
+
+/** A dark disc and a thin light beam straight under the craft: the eye reads height from them. */
+const dropShadow = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false }));
+dropShadow.rotation.x = -Math.PI / 2;
+dropShadow.renderOrder = 2;
+const dropBeam = new THREE.Mesh(
+  new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true),
+  new THREE.MeshBasicMaterial({ color: 0xfff1c8, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }),
+);
+scene.add(dropShadow, dropBeam);
+function dropStep(): void {
+  const on = playing && !dead && !walker.on;
+  dropShadow.visible = dropBeam.visible = on;
+  if (!on) return;
+  const gy = Math.max(craft.contact.ground, 0) + 0.4;
+  const h = Math.max(0, craft.pos.y - gy);
+  const k = Math.max(0.35, 1 - h / 320);
+  dropShadow.position.set(craft.pos.x, gy, craft.pos.z);
+  dropShadow.scale.setScalar(5 + 9 * k);
+  (dropShadow.material as THREE.MeshBasicMaterial).opacity = 0.12 + 0.3 * k;
+  dropBeam.position.set(craft.pos.x, gy + h / 2, craft.pos.z);
+  dropBeam.scale.set(1, Math.max(0.01, h), 1);
+  dropBeam.visible = h > 6;
 }
 
 /** Waystones: checkpoints, three to a world. */
@@ -1653,6 +1680,7 @@ function frameBody(now: number): void {
     }
   }
   terrain.update(craft.pos.x, craft.pos.z);
+  dropStep();
   clock.time.value = time;
   props.update(craft.pos.x, craft.pos.z, Math.min(1000, env.fog.far * 0.8));
   env.update(w, time, craft.pos);
