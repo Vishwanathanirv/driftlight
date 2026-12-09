@@ -70,7 +70,7 @@ export function dailySeed(day: string): number {
 }
 const bools = (n: number): boolean[] => new Array(n).fill(false);
 
-export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "auto", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {}, up: { aegis: 1 }, marks: [], medals: {}, daily: "", contracts: new Array(PLACE_COUNT).fill(0), deeds: [] });
+export const fresh = (): Save => ({ v: 1, taken: [], got: new Array(PLACE_COUNT).fill(0), gates: bools(PLACE_COUNT), keeper: bools(PLACE_COUNT), lit: bools(PLACE_COUNT), found: [], invert: false, cam: "chase", sound: true, intro: false, ended: 0, at: null, time: 0, best: { chain: 0 }, seed: (Math.random() * 2 ** 31) >>> 0, shine: 0, gigs: [], done: 0, sigils: [], stats: {}, up: { aegis: 1 }, marks: [], medals: {}, daily: "", contracts: new Array(PLACE_COUNT).fill(0), deeds: [] });
 
 const arr = <T>(v: unknown, n: number, ok: (x: unknown) => x is T, def: T): T[] => {
   const a = Array.isArray(v) ? v : [];
@@ -106,7 +106,7 @@ export function clean(raw: unknown): Save {
     lit: arr(r.lit, PLACE_COUNT, isB, false),
     found: Array.isArray(r.found) ? [...new Set(r.found.filter((s): s is string => typeof s === "string" && /^\d:\d$/.test(s)))] : [],
     invert: r.invert === true,
-    cam: typeof r.cam === "string" ? r.cam.slice(0, 12) : f.cam,
+    cam: typeof r.cam === "string" && r.cam !== "auto" ? r.cam.slice(0, 12) : f.cam,
     sound: r.sound !== false,
     intro: r.intro === true,
     ended: isN(r.ended) ? Math.floor(r.ended) : 0,

@@ -368,8 +368,12 @@ export class Rig {
       const rightX = Math.cos(c.yaw);
       const rightZ = -Math.sin(c.yaw);
       this.tgt.set(c.pos.x + this.back.x + rightX * side, c.pos.y + up + (this.mode === "cockpit" ? 0 : -f.y * 6), c.pos.z + this.back.z + rightZ * side);
+      // A spring trails a moving target by speed x smooth time: lead it so the craft stays framed at speed.
+      const lead = c.speed * (this.mode === "cockpit" ? 0.05 : 0.26) * 0.92;
+      this.tgt.x += f.x * lead;
+      this.tgt.z += f.z * lead;
     }
-    this.aim.set(c.pos.x + f.x * look, c.pos.y + f.y * look * 0.6, c.pos.z + f.z * look);
+    this.aim.set(c.pos.x + f.x * look, c.pos.y + f.y * look * (this.mode === "chase" ? 0.22 : 0.6), c.pos.z + f.z * look);
     if (this.mode === "drift" || this.mode === "orbit") this.aim.copy(c.pos);
     if (this.mode === "side") this.aim.set(c.pos.x + f.x * 14, c.pos.y, c.pos.z + f.z * 14);
     if (this.focus && this.focusK > 0.01) {
@@ -392,7 +396,7 @@ export class Rig {
     this.cam.position.y += sh;
     this.cam.lookAt(this.ax.step(this.aim.x, dt, t * 0.7), this.ay.step(this.aim.y, dt, t * 0.7), this.az.step(this.aim.z, dt, t * 0.7));
     // The horizon leans with the turn: a little in the chase, none in the top view.
-    if (this.mode !== "top") this.cam.rotateZ(c.roll * (this.mode === "cockpit" ? 0.9 : 0.35) + this.tiltD.step(tilt, dt, 0.5));
+    if (this.mode !== "top") this.cam.rotateZ(c.roll * (this.mode === "cockpit" ? 0.9 : this.mode === "chase" ? 0.1 : 0.35) + this.tiltD.step(tilt, dt, 0.5));
     this.cam.fov = this.fov.step(fovT, dt, 0.4);
     this.cam.updateProjectionMatrix();
     this.shake = Math.max(0, this.shake - dt * 1.6);

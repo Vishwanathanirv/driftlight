@@ -106,7 +106,7 @@ sound.enabled = save.sound;
 let game = new Game(save, bursts);
 scene.add(game.group);
 let variants: Variant[] = variantsFor(save.seed);
-let camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
+let camAuto = save.cam === "director";
 let cutT = 9;
 let wasBoost = false;
 let lastEv: string | null = null;
@@ -264,10 +264,10 @@ canvas.addEventListener("pointercancel", release);
 canvas.addEventListener("lostpointercapture", release);
 
 function cycleCam(): void {
-  const order = ["auto", ...CAMERAS];
-  const i = camAuto ? 0 : 1 + CAMERAS.indexOf(rig.mode);
+  const order = [...CAMERAS, "director"];
+  const i = camAuto ? order.length - 1 : CAMERAS.indexOf(rig.mode);
   const n = order[(i + 1) % order.length];
-  camAuto = n === "auto";
+  camAuto = n === "director";
   if (!camAuto) rig.mode = n as CamMode;
   else cutT = 8;
   save.cam = n;
@@ -986,12 +986,12 @@ function begin(cont: boolean, daily = false): void {
   applyUpgrades();
   aegis = 1;
   anchor = null;
-  camAuto = save.cam === "auto" || !CAMERAS.includes(save.cam as CamMode);
-  rig.mode = (camAuto ? "chase" : save.cam) as CamMode;
+  camAuto = save.cam === "director";
+  rig.mode = CAMERAS.includes(save.cam as CamMode) ? (save.cam as CamMode) : "chase";
   cutT = 4;
   barsT = 3;
   rig.snap();
-  ui.setCamLabel(camAuto ? "auto" : rig.mode);
+  ui.setCamLabel(camAuto ? "director" : rig.mode);
   ui.setLit(save.lit);
   ui.hideTitle();
   playing = true;
@@ -1077,6 +1077,10 @@ function updateScarf(dt: number, fps: number): void {
     tmpB.copy(scarfPts[i - 1]).addScaledVector(f, -0.95);
     tmpB.y += Math.sin(step * 7 - i * 0.7) * 0.18 * (i / scarfPts.length) - 0.04;
     scarfPts[i].lerp(tmpB, k);
+    // Keep every link short: at speed the lerp alone stretches the scarf across the screen.
+    tmpB.copy(scarfPts[i]).sub(scarfPts[i - 1]);
+    const len = tmpB.length();
+    if (len > 1.15) scarfPts[i].copy(scarfPts[i - 1]).addScaledVector(tmpB, 1.15 / len);
   }
   const pos = body.scarf.geometry.getAttribute("position") as THREE.BufferAttribute;
   for (let i = 0; i < scarfPts.length; i++) {
