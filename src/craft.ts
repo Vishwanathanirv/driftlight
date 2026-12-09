@@ -44,6 +44,9 @@ export class Craft {
   edge = 0;
   mode: Mode = "glide";
   gustRate = 1;
+  /** Journey boons: faster cruise, and thin air that starts higher. */
+  cruiseMul = 1;
+  thinLift = 0;
 
   setMode(m: Mode): void {
     if (m === this.mode) return;
@@ -136,7 +139,7 @@ export class Craft {
     }
     // Flight model. The craft banks to turn (a coordinated turn: yaw rate = g tan(bank) / speed), so it turns
     // tighter when slow and wider when fast. Bank and pitch have inertia, so nothing snaps.
-    const cruise = inp.slow ? V_MIN + 8 : V_CRUISE;
+    const cruise = inp.slow ? V_MIN + 8 : V_CRUISE * this.cruiseMul;
     const bankT = -inp.steer * 0.78;
     this.rollV += (30 * (bankT - this.roll) - 9 * this.rollV) * dt;
     this.roll += this.rollV * dt;
@@ -144,7 +147,7 @@ export class Craft {
     this.yaw -= this.yawRate * dt;
     // Pitch: input sets a rate that is eased in. A banked turn loses lift, so the nose sinks; near stall speed it drops by itself.
     const agl = this.pos.y - Math.max(groundHeight(this.pos.x, this.pos.z), SEA);
-    const thin = clamp((agl - 300) / 320, 0, 1);
+    const thin = clamp((agl - 300 - this.thinLift) / 320, 0, 1);
     const load = 1 / Math.max(0.5, Math.cos(this.roll));
     const lowV = clamp(1 - this.speed / (V_MIN * 1.3), 0, 1);
     const authority = clamp(0.55 + 0.45 * (this.speed / cruise), 0.55, 1.1);
@@ -161,7 +164,7 @@ export class Craft {
       this.boosting = Math.min(1, this.boosting + dt * 4);
     } else this.boosting = Math.max(0, this.boosting - dt * 2.5);
     this.gust = Math.min(1, this.gust + dt * 0.012 * this.gustRate);
-    this.speed = clamp(this.speed + dv * dt, V_MIN, inp.boost && this.gust > 0.02 ? V_MAX + 30 : V_MAX);
+    this.speed = clamp(this.speed + dv * dt, V_MIN, inp.boost && this.gust > 0.02 ? V_MAX * this.cruiseMul + 30 : V_MAX * this.cruiseMul);
     // Gusts shake the air a little in some places.
     const shake = air.gust * (Math.sin(time * 1.3 + this.pos.x * 0.01) + Math.sin(time * 2.9 + this.pos.z * 0.013)) * 0.5;
     this.updateFwd();

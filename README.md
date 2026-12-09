@@ -56,6 +56,10 @@ Shine buys permanent upgrades in the journal: Aegis (takes one lethal hit), Quic
 
 Online play is not built: it needs a server.
 
+## Boons
+
+After every crossing and every lantern you choose one of three boons (keys 1 to 3, or tap): Tailwind, Deep Reservoir, Featherlight, Quick Hull, Bright Trade, Warm Seam. They stack to three, last the journey, and reset on a new one, so no two journeys build the same craft.
+
 ## Contracts
 
 Every world has a chain of four named contracts, each harder than the last (a shorter clock) and paying more. The beam stone hands out the next one, then goes back to random jobs. The objective line and the compass point to it once the lantern is lit. Progress shows in the journal. Finishing a chain earns Contractor; finishing every chain earns Fixer.

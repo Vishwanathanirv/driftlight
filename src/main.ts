@@ -27,6 +27,7 @@ import { Props, clock } from "./props";
 import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
 import { Sound } from "./audio";
+import { Boons } from "./boons";
 import { CHAPTERS, ENDING, HINTS, LORE, PROLOGUE, CHEERS } from "./story";
 import { GATES, beaconPos, keeperPos } from "./layout";
 import { fresh, load, store, type Save } from "./save";
@@ -66,7 +67,8 @@ let aegis = 1;
 let inDaily = false;
 let combo = 0;
 let comboT = 0;
-const comboMult = (): number => 1 + Math.min(4, Math.floor(combo / 4));
+const boons = new Boons();
+const comboMult = (): number => 1 + Math.min(4, Math.floor(combo / 4)) + boons.shineBonus();
 function bump(n: number): void {
   const before = comboMult();
   combo += n;
@@ -89,8 +91,24 @@ let anchor: { x: number; y: number; z: number; yaw: number } | null = null;
 let anchorT = 0;
 let missCd = 0;
 function applyUpgrades(): void {
-  craft.gustRate = gustRate(level(save, "gust"));
-  police.cool = coolRate(level(save, "cool"));
+  craft.gustRate = gustRate(level(save, "gust")) * boons.gustMul();
+  police.cool = coolRate(level(save, "cool")) * boons.coolMul();
+  craft.cruiseMul = boons.cruiseMul();
+  craft.thinLift = boons.thinLift();
+}
+
+/** Offer three boons and pause the world until one is taken. */
+function draftBoon(title: string): void {
+  const o = boons.offer(Math.random);
+  if (!o.length || ui.drafting) return;
+  freeze = true;
+  ui.draft(title, o.map((b) => ({ name: b.name, text: b.text, have: boons.stack(b.id) })), (i) => {
+    boons.add(o[i].id);
+    applyUpgrades();
+    sound.hit("win");
+    ui.toast(`${o[i].name} · level ${boons.stack(o[i].id)}`, 2200);
+    freeze = false;
+  });
 }
 let dead = false;
 let deadT = 0;
@@ -188,6 +206,11 @@ ui.setSound(save.sound);
 window.addEventListener("keydown", (e) => {
   if (e.repeat || (import.meta.env.DEV && (window as unknown as { __noKeys?: boolean }).__noKeys)) return;
   keys.add(e.code);
+  if (ui.drafting) {
+    if (e.code === "Digit1" || e.code === "Digit2" || e.code === "Digit3") ui.pickDraft(Number(e.code.slice(5)) - 1);
+    e.preventDefault();
+    return;
+  }
   if (playing && (e.code === "Space" || e.code.startsWith("Arrow"))) {
     e.preventDefault();
     (document.activeElement as HTMLElement | null)?.blur?.();
@@ -371,6 +394,7 @@ const hooks: Hooks = {
     const b = beaconPos(i);
     focusOn(new THREE.Vector3(b.x, b.y + 80, b.z), 4.2);
     rig.shake = 0.5;
+    window.setTimeout(() => draftBoon("Anchor held · choose a boon"), 5200);
     ui.say([{ text: `The lantern of ${names(i)} burns again. ${CHAPTERS[i].held}` }, ...(game.litCount() === STILL ? [{ text: "All eight burn. The Still Point is open." }] : [])]);
     store(save);
   },
@@ -813,6 +837,7 @@ function travel(dest: number): void {
   sound.hit("rift");
   warp.travel(PLACES[dest].accent, () => {
     jumpTo(dest);
+    window.setTimeout(() => draftBoon("New world · choose a boon"), 2600);
   });
 }
 
@@ -1021,6 +1046,8 @@ function reseat(): void {
 }
 
 function rebuildGame(): Game {
+  boons.clear();
+  applyUpgrades();
   scene.remove(game.group);
   disposeTree(game.group);
   setWorldSeed(save.seed);
@@ -1225,7 +1252,7 @@ function frameBody(now: number): void {
     comboT -= dt;
     if (comboT <= 0) combo = 0;
     rewindCharge = Math.min(1, rewindCharge + dt / rewindRecharge(level(save, "rewind")));
-    if (level(save, "aegis") > 0) aegis = Math.min(1, aegis + dt / aegisRecharge(level(save, "aegis")));
+    if (level(save, "aegis") > 0) aegis = Math.min(1, aegis + dt / (aegisRecharge(level(save, "aegis")) * boons.aegisMul()));
     if (playing) {
       game.update(dt, craft, time, hooks, fps);
       const ctx: Ctx = { place: pi, safe: nearLit(), busy: game.talking || ending || ui.speaking || sinceBegin < 30 || !!jobs.active || police.stars >= 2, lit: save.lit, pulse: sound.pulse };

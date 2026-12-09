@@ -330,3 +330,15 @@ button { font: inherit; color: inherit; }
 
 .ptitle small { display: block; margin-bottom: 10px; font: 800 12px / 1 var(--sans); letter-spacing: 0.34em; text-transform: uppercase; color: var(--ac); text-shadow: none; }
 .ptitle .cap { display: inline-block; margin-top: 22px; max-width: min(560px, 88vw); padding: 10px 16px; background: #ffd84a; color: #14110a; border: 3px solid #14110a; box-shadow: 6px 6px 0 #14110a; font: 800 13px / 1.4 var(--sans); letter-spacing: 0.06em; text-transform: uppercase; text-shadow: none; transform: rotate(-1deg); }
+
+/* Boon draft */
+.draft { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; gap: 22px; background: radial-gradient(ellipse at 50% 50%, rgba(8,12,22,0.55), rgba(8,12,22,0.9)); opacity: 0; visibility: hidden; transition: opacity 0.3s; pointer-events: auto; padding: 24px; }
+.draft.on { opacity: 1; visibility: visible; }
+.draft h3 { margin: 0; font: 800 clamp(16px, 3vw, 22px) / 1.1 var(--sans); letter-spacing: 0.3em; text-transform: uppercase; }
+.dcards { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+.dcard { position: relative; width: min(230px, 80vw); padding: 22px 18px 18px; display: grid; gap: 8px; text-align: left; background: linear-gradient(180deg, color-mix(in srgb, var(--ac) 18%, #0d121a), #0d121a); border: 1px solid color-mix(in srgb, var(--ac) 60%, transparent); border-radius: 6px; cursor: pointer; transition: transform 0.18s, box-shadow 0.18s; }
+.dcard:hover, .dcard:focus-visible { transform: translateY(-6px); box-shadow: 0 10px 30px color-mix(in srgb, var(--ac) 45%, transparent); }
+.dcard i { position: absolute; right: 14px; top: 10px; font: 800 12px / 1 var(--sans); opacity: 0.5; }
+.dcard b { font: 800 17px / 1.15 var(--sans); letter-spacing: 0.08em; text-transform: uppercase; }
+.dcard small { font: 400 13px / 1.4 var(--sans); color: var(--soft); }
+.dcard span { font: 700 10px / 1 var(--sans); letter-spacing: 0.24em; text-transform: uppercase; color: var(--ac); }

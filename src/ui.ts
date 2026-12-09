@@ -88,6 +88,7 @@ export class UI {
       <div class="ptitle" id="ptitle"><small></small><h2></h2><p></p><b class="cap"></b></div>
       <div class="card" id="card"><small></small><h3></h3><p></p></div>
       <div class="journal" id="journal"></div>
+      <div class="draft" id="draft"></div>
       <div class="over" id="over"></div>
       <div class="fade" id="fade"></div>
       <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Search for the last light.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
@@ -450,6 +451,30 @@ export class UI {
 
   flash(on: boolean): void {
     this.fadeEl.classList.toggle("on", on);
+  }
+
+  private draftEl: HTMLElement | null = null;
+  private draftDone: ((i: number) => void) | null = null;
+
+  /** Choose one of three boons. Keys 1 to 3 or a tap. */
+  draft(title: string, options: { name: string; text: string; have: number }[], done: (i: number) => void): void {
+    this.draftEl = this.draftEl ?? $("#draft");
+    this.draftDone = done;
+    this.draftEl.innerHTML = `<h3>${title}</h3><div class="dcards">${options.map((o, i) => `<button class="dcard" data-d="${i}"><i>${i + 1}</i><b>${o.name}</b><small>${o.text}</small><span>${o.have > 0 ? "Level " + (o.have + 1) : "New"}</span></button>`).join("")}</div>`;
+    this.draftEl.querySelectorAll("[data-d]").forEach((b) => b.addEventListener("click", () => this.pickDraft(Number((b as HTMLElement).dataset.d))));
+    this.draftEl.classList.add("on");
+  }
+
+  get drafting(): boolean {
+    return !!this.draftEl?.classList.contains("on");
+  }
+
+  pickDraft(i: number): void {
+    if (!this.drafting || !this.draftDone) return;
+    const f = this.draftDone;
+    this.draftDone = null;
+    this.draftEl!.classList.remove("on");
+    f(i);
   }
 
   private jTab = 0;
