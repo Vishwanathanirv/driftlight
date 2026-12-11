@@ -406,3 +406,16 @@ body.big .journal { zoom: 1.15; }
 .mk.dot { width: 6px; height: 6px; padding: 0; bottom: 11px; border-radius: 50%; background: #ffd86b; box-shadow: 0 0 0 1px rgba(15, 18, 25, 0.7); }
 .mk.dot.hot { background: #fff; }
 .mk.dot.off { opacity: 0.6; }
+
+/* Studio link in the journal */
+.studio { margin: 22px 0 6px; text-align: center; font: 400 12px / 1.2 var(--serif); letter-spacing: 0.18em; }
+.studio a { display: inline-block; padding: 7px 16px; border: 1px solid rgba(243, 236, 220, 0.3); border-radius: 999px; color: var(--ink); text-decoration: none; }
+.studio a:hover, .studio a:focus-visible { background: rgba(243, 236, 220, 0.12); outline: none; }
+
+/* Phones: keep the buttons clear of the notch, the rounded corners and the gesture bar */
+.tools { right: max(18px, env(safe-area-inset-right)); top: max(14px, env(safe-area-inset-top)); }
+.touch { right: max(18px, env(safe-area-inset-right)); bottom: max(22px, calc(env(safe-area-inset-bottom) + 10px)); }
+@media (max-width: 700px) {
+  .tools { right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
+  .touch { right: max(10px, env(safe-area-inset-right)); bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px)); }
+}

@@ -1,5 +1,6 @@
 import "./style.css";
 import { PLACES, PLACE_COUNT, STILL } from "./places";
+import { PORTAL_BUILD, portal } from "./ads";
 import { ARRIVALS, LORE, type Reply } from "./story";
 import type { Save } from "./save";
 import { CAMERAS } from "./craft";
@@ -18,6 +19,7 @@ const $ = <T extends HTMLElement>(sel: string, root: ParentNode = document): T =
 export interface UIHandlers {
   begin(cont: boolean, daily?: boolean): void;
   share(): void;
+  postcard(): void;
   travelTo(i: number): void;
   cam(): void;
   sound(): void;
@@ -82,7 +84,7 @@ export class UI {
         <div class="place"><b id="pname"></b><div class="pips" id="pips"></div><div class="obj" id="obj"></div><div class="quests" id="quests"></div><div class="gigs" id="gigs"></div></div>
         <div class="compass" id="compass"></div>
         <div class="banner" id="banner"><b></b><span></span></div>
-        <div class="combo" id="combo"><b></b><i></i></div><div class="tools"><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
+        <div class="combo" id="combo"><b></b><i></i></div><div class="tools"><button class="btn ic" id="b-card" title="Capture postcard · P" aria-label="Capture postcard"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 16l4.5-4.5 3.5 3.5 2.5-2.5L19 16"/><circle cx="9" cy="8" r="1.2"/></svg></button><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
         <div class="wanted" id="wanted"></div><div class="gust" id="gust"><i></i></div><div class="rwm" id="rwm"><b>Rewind</b><kbd>R</kbd><i></i></div><div class="rwm agm" id="agm"><b>Aegis</b><kbd>auto</kbd><i></i></div>
         <div class="touch"><button class="btn" id="b-rw">Rewind</button><button class="btn" id="b-fire">Fire</button><button class="btn" id="b-boost">Gust</button><button class="btn" id="b-walk">Walk</button></div>
@@ -136,6 +138,7 @@ export class UI {
     $("#tsmall").innerHTML = "A D or arrows steer · W S climb and dive · Space gust · C camera · L art style · J journal · R rewind";
     for (let i = 0; i < STILL; i++) this.pips.append(document.createElement("i"));
     $("#b-cam").addEventListener("click", () => h.cam());
+    $("#b-card").addEventListener("click", () => h.postcard());
     $("#b-snd").addEventListener("click", () => h.sound());
     $("#b-j").addEventListener("click", () => h.journal(true));
     $("#b-rw").addEventListener("pointerdown", (e) => {
@@ -163,10 +166,16 @@ export class UI {
     bb.addEventListener("pointerleave", up);
   }
 
+  /** When the big title has fully gone, so the first world title never appears on top of it. */
+  private titleGoneAt = 0;
+
   hideTitle(): void {
+    // Out in a blink, then the world's own title comes in: two serif headings are never on screen together.
+    this.title.style.transition = "opacity 0.15s ease";
     this.title.classList.add("hide");
     this.hud.classList.remove("hide");
-    window.setTimeout(() => (this.title.style.display = "none"), 1500);
+    this.titleGoneAt = performance.now() + 220;
+    window.setTimeout(() => (this.title.style.display = "none"), 200);
   }
 
   setAccent(c: string): void {
@@ -263,15 +272,20 @@ export class UI {
   }
 
   /** Game over: shown in the style of the world you fell in. */
-  showOver(place: number, lines: string[], retry: () => void, rewind: (() => void) | null = null, why: { what: string; tip: string } | null = null): void {
+  showOver(place: number, lines: string[], retry: () => void, rewind: (() => void) | null = null, why: { what: string; tip: string } | null = null, adRewind: (() => void) | null = null): void {
     const p = PLACES[place];
     this.overEl.className = `over on t-${p.id}`;
     this.overEl.style.setProperty("--ac", p.accent);
-    this.overEl.innerHTML = `<div class="ov"><h2>Game over</h2>${why ? `<p class="why"><b>${why.what}</b>${why.tip}</p>` : ""}<p>${lines.join("<br>")}</p><div class="ob"><button class="btn" id="ov-r">Back in</button>${rewind ? '<button class="btn" id="ov-w">Rewind · R</button>' : ""}</div>${rewind ? '<p class="ovh">Rewind undoes the last seconds. It recharges while you fly.</p>' : ""}</div>`;
+    this.overEl.innerHTML = `<div class="ov"><h2>Game over</h2>${why ? `<p class="why"><b>${why.what}</b>${why.tip}</p>` : ""}<p>${lines.join("<br>")}</p><div class="ob"><button class="btn" id="ov-r">Back in</button>${rewind ? '<button class="btn" id="ov-w">Rewind · R</button>' : ""}${adRewind ? '<button class="btn" id="ov-a">Watch a video to rewind</button>' : ""}</div>${rewind ? '<p class="ovh">Rewind undoes the last seconds. It recharges while you fly.</p>' : ""}</div>`;
     if (rewind)
       $("#ov-w").addEventListener("click", () => {
         this.hideOver();
         rewind();
+      });
+    if (adRewind)
+      $("#ov-a").addEventListener("click", () => {
+        this.hideOver();
+        adRewind();
       });
     $("#ov-r").addEventListener("click", () => {
       this.hideOver();
@@ -373,6 +387,11 @@ export class UI {
 
   /** Big place title, animated in that place's own way. */
   placeTitle(i: number): void {
+    const wait = this.titleGoneAt - performance.now();
+    if (wait > 0) {
+      window.setTimeout(() => this.placeTitle(i), wait);
+      return;
+    }
     const p = PLACES[i];
     this.ptitle.className = "ptitle";
     $("h2", this.ptitle).textContent = p.name;
@@ -589,6 +608,8 @@ export class UI {
       body += `<div class="jshop"><h3>Supplies</h3>${SHOP.filter((x) => x.kind === "supply").map(row).join("")}<h3>Liveries</h3>${SHOP.filter((x) => x.kind === "livery").map(row).join("")}</div>`;
     }
     this.journalEl.innerHTML = `<div class="jhead"><div><h2>Multiverse</h2><div class="sub">${ranks[rank]} · ${lit}/${STILL} anchors · ${found} found · ${Math.round(save.time / 60)} min airborne · ${save.done} jobs · code ${save.seed.toString(36)}</div></div><div class="jbtn"><button class="btn jclose" id="jc">Close</button></div></div><nav class="jtabs">${tabs.map((t, n) => `<button class="jt${n === this.jTab ? " on" : ""}" data-tab="${n}">${t}</button>`).join("")}</nav><div class="jbody">${body}</div>`;
+    // A quiet link to the studio's other game. Portals forbid outside links, so it only shows on the studio's own site.
+    if (!PORTAL_BUILD && portal() === "none") this.journalEl.insertAdjacentHTML("beforeend", '<p class="studio"><a href="https://wind-weaver.coralctrl.workers.dev" target="_blank" rel="noopener">More from coralctrl · Wind-Weaver →</a></p>');
     this.journalEl.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => {
       this.jTab = Number((b as HTMLElement).dataset.tab);
       this.openJournal(save, true, here);

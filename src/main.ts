@@ -66,7 +66,8 @@ let sirenT = 0;
 let lastStars = 0;
 const wick = new Companion(new THREE.Color(PLACES[0].accent));
 scene.add(hazards.group, wick.group, police.group);
-import { gameplay } from "./ads";
+import { BreakPacer, commercial, gameplay, portal, rewarded, rewardedAvailable } from "./ads";
+import { CARD_H, CARD_W, drawCard } from "./card";
 import { paceCalm } from "./pace";
 import { advance as advanceStreak, loadStreak, saveStreak } from "./streak";
 import { WAYS_PER_WORLD, WAY_R, makeWaystone, wayPos, type Waystone } from "./waystones";
@@ -225,6 +226,12 @@ function bump(n: number): void {
 }
 /** A journey code: the land, the lenses and the colour of a journey, from one seed. A friend opens the link and flies the same world. */
 const codeOf = (seed: number): string => seed.toString(36);
+/** A shared world link: open it, start flying, and you are taken straight to that world. */
+let pendingWorld: number = (() => {
+  const id = new URLSearchParams(location.search).get("world");
+  const i = id ? PLACES.findIndex((p) => p.id === id) : -1;
+  return i >= 0 && i < STILL ? i : -1;
+})();
 let pendingSeed: number | null = (() => {
   const j = new URLSearchParams(location.search).get("j");
   const n = j ? parseInt(j.slice(0, 8), 36) : NaN;
@@ -329,6 +336,7 @@ const ui = new UI(
   {
     begin: (cont, daily) => begin(cont, daily === true),
     share: () => share(),
+    postcard: () => void postcard(),
     travelTo: (i) => travelTo(i),
     walk: () => toggleWalk(),
     cam: () => cycleCam(),
@@ -423,6 +431,7 @@ window.addEventListener("keydown", (e) => {
     toggleJournal(!journalOpen);
   } else if (e.code === "Escape") toggleJournal(false);
   else if (e.code === "KeyR") rewind();
+  else if (e.code === "KeyP") void postcard();
   else if (e.code === "KeyF" && (jobs.active === "stealth" || jobs.active === "defend")) jobs.fire(craft);
   else if (e.code === "KeyF") breathe();
   else if (e.code === "KeyV") toggleWalk();
@@ -525,8 +534,66 @@ function travelTo(i: number): void {
   travel(i);
 }
 
+/** The address printed on a card and used in a shared link: this site, plus the world being flown over. */
+function worldUrl(place: number): string {
+  const u = new URL(location.origin + location.pathname);
+  if (place < STILL) u.searchParams.set("world", PLACES[place].id);
+  return u.toString();
+}
+
+/** A tall picture of where you are. The game's own frame, so no menu or readout is in it. On a phone it opens the share sheet; elsewhere it downloads. */
+async function postcard(): Promise<void> {
+  if (!playing || dead) {
+    ui.toast("Start flying first", 1600);
+    return;
+  }
+  const here = dominant(weights(craft.pos.x, craft.pos.z, w));
+  // Draw a fresh frame and copy it in the same turn, before the browser clears the drawing buffer.
+  drawFrame();
+  const c = document.createElement("canvas");
+  c.width = CARD_W;
+  c.height = CARD_H;
+  const x = c.getContext("2d");
+  if (!x) {
+    ui.toast("Couldn't make the card on this browser", 2400);
+    return;
+  }
+  const lit = save.lit.slice(0, STILL).filter(Boolean).length;
+  drawCard(x, {
+    frame: renderer.domElement,
+    world: PLACES[here].name,
+    line: PLACES[here].line,
+    stats: [`${lit} of ${STILL} lanterns`, `${Math.round(save.time / 60)} min airborne`],
+    url: worldUrl(here).replace(/^https?:\/\//, ""),
+    accent: PLACES[here].accent,
+  });
+  const blob = await new Promise<Blob | null>((res) => c.toBlob(res, "image/png"));
+  if (!blob) {
+    ui.toast("Couldn't make the card on this browser", 2400);
+    return;
+  }
+  const name = `driftlight-${PLACES[here].id}.png`;
+  const file = new File([blob], name, { type: "image/png" });
+  if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file], text: `${PLACES[here].name} · ${worldUrl(here)}` });
+      return;
+    } catch (e) {
+      // Closing the sheet is a choice, not a failure; anything else falls through to a download.
+      if ((e as Error).name === "AbortError") return;
+    }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  ui.toast("Postcard saved", 1800);
+}
+
 function toggleJournal(open: boolean): void {
   journalOpen = open;
+  if (playing) gameplay(!open && !dead);
   ui.openJournal(save, open, dominant(weights(craft.pos.x, craft.pos.z, w)));
 }
 
@@ -954,9 +1021,23 @@ function die(): void {
   store(save);
 }
 
+/** After the free rewinds are spent, a portal can offer one more for watching a short video. */
+function adRewind(): void {
+  sound.suspend(true);
+  void rewarded().then((ok) => {
+    sound.suspend(false);
+    if (!ok) {
+      ui.toast("No video right now", 2000);
+      return;
+    }
+    rewindCharge = 1;
+    rewind();
+  });
+}
+
 function showGameOver(): void {
   const sparks = save.got.reduce((a, b) => a + b, 0);
-  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, STILL).filter(Boolean).length} of ${STILL} lanterns lit`, `${save.shine} shine kept`], respawn, canRewind() ? rewind : null, causeOf(lastKind));
+  ui.showOver(dominant(w), [`${sparks} sparks gathered`, `${save.lit.slice(0, STILL).filter(Boolean).length} of ${STILL} lanterns lit`, `${save.shine} shine kept`], respawn, canRewind() ? rewind : null, causeOf(lastKind), !canRewind() && rewardedAvailable() ? adRewind : null);
 }
 
 /** Time runs backwards for a moment: the last seconds replay in reverse and whatever was hunting you is undone. */
@@ -1312,7 +1393,27 @@ function countToday(): void {
   }
 }
 
+/** Time spent actually flying, for pacing portal breaks. A break only ever happens here, on the way into a new journey. */
+const pacer = new BreakPacer();
+let onBreak = false;
+
 function begin(cont: boolean, daily = false): void {
+  if (onBreak) return;
+  if (!cont && pacer.restart() && portal() !== "none") {
+    onBreak = true;
+    // The portal's ad has its own sound, so ours stops until it is over.
+    sound.suspend(true);
+    void commercial().then(() => {
+      onBreak = false;
+      sound.suspend(false);
+      beginNow(cont, daily);
+    });
+    return;
+  }
+  beginNow(cont, daily);
+}
+
+function beginNow(cont: boolean, daily = false): void {
   gameplay(true);
   countToday();
   if (daily) {
@@ -1390,6 +1491,13 @@ function begin(cont: boolean, daily = false): void {
   ui.hideTitle();
   playing = true;
   sinceBegin = 0;
+  if (pendingWorld >= 0) {
+    const i = pendingWorld;
+    pendingWorld = -1;
+    window.setTimeout(() => {
+      if (playing && !dead && !warp.active) travel(i);
+    }, 2600);
+  }
   invulnT = Math.max(invulnT, 8);
   mercyT = 0;
   env.glow = game.litCount() / STILL;
@@ -1527,10 +1635,16 @@ function frame(now: number): void {
   }
 }
 
+/** One frame of the world through the whole post pipeline. The loop calls it, and so does the postcard. */
+function drawFrame(): void {
+  post.render(scene, rig.cam, time, env.style, { flash: flashV * (((window as unknown as { ccCalm?: { on: boolean } }).ccCalm?.on) ? 0.55 : 1), fade: fadeV, swirl: warp.swirl, hue: ((((save.seed >>> 3) % 1000) / 1000) - 0.5) * 1.6, wash: warp.wash, washK: warp.washK });
+}
+
 function frameBody(now: number): void {
   const rawDt = Math.max(0, (now - last) / 1000);
   const dt = Math.min(0.05, rawDt);
   last = now;
+  if (playing && !dead && !journalOpen && !freeze) pacer.play(dt);
   if (warp.active) crossHold = Math.max(crossHold, 6);
   else if (crossHold > 0) crossHold -= rawDt < 0.5 ? rawDt : 0.5;
   if (rawDt < 0.25 && crossHold <= 0) frameAvg += (rawDt * 1000 - frameAvg) * 0.05;
@@ -1875,7 +1989,7 @@ function frameBody(now: number): void {
   coach(dt);
   if (ending) updateEnding(dt);
   flashV = Math.max(0, flashV - dt * 1.4);
-  post.render(scene, rig.cam, time, env.style, { flash: flashV * (((window as unknown as { ccCalm?: { on: boolean } }).ccCalm?.on) ? 0.55 : 1), fade: fadeV, swirl: warp.swirl, hue: ((((save.seed >>> 3) % 1000) / 1000) - 0.5) * 1.6, wash: warp.wash, washK: warp.washK });
+  drawFrame();
 }
 
 const tmpColor = new THREE.Color();
