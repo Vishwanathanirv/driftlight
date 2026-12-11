@@ -6,13 +6,15 @@ export interface Opts {
   low: boolean;
   assist: boolean;
   haptics: boolean;
+  /** Free flight: nothing ends the run. Offered once every lantern is lit. */
+  zen: boolean;
 }
 
 const KEY = "driftlight.opts";
 const coarse = (): boolean => typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 const calm = (): boolean => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export const defaults = (): Opts => ({ vol: 0.8, reduce: calm(), big: false, low: coarse(), assist: coarse(), haptics: true });
+export const defaults = (): Opts => ({ vol: 0.8, reduce: calm(), big: false, low: coarse(), assist: coarse(), haptics: true, zen: false });
 
 export function loadOpts(): Opts {
   const d = defaults();
@@ -25,6 +27,7 @@ export function loadOpts(): Opts {
       low: typeof r.low === "boolean" ? r.low : d.low,
       assist: typeof r.assist === "boolean" ? r.assist : d.assist,
       haptics: typeof r.haptics === "boolean" ? r.haptics : d.haptics,
+      zen: typeof r.zen === "boolean" ? r.zen : d.zen,
     };
   } catch {
     return d;

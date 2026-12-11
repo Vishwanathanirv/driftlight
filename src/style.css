@@ -419,3 +419,11 @@ body.big .journal { zoom: 1.15; }
   .tools { right: max(10px, env(safe-area-inset-right)); top: max(10px, env(safe-area-inset-top)); }
   .touch { right: max(10px, env(safe-area-inset-right)); bottom: max(16px, calc(env(safe-area-inset-bottom) + 8px)); }
 }
+
+/* An edge that darkens as something solid comes close */
+.prox { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.12s linear; background: radial-gradient(ellipse at 50% 50%, rgba(8, 6, 14, 0) 52%, rgba(8, 6, 14, 0.62) 100%); }
+
+/* Phones held upright: ask once for the wide view. Never on a desktop, and it can be dismissed. */
+.rotate { display: none; position: absolute; inset: 0; z-index: 40; background: rgba(8, 10, 16, 0.9); place-items: center; align-content: center; gap: 18px; text-align: center; padding: 0 28px; pointer-events: auto; }
+.rotate p { margin: 0; font: 400 15px / 1.5 var(--serif); letter-spacing: 0.1em; color: var(--ink); }
+@media (orientation: portrait) and (pointer: coarse) { .rotate:not(.gone) { display: grid; } }

@@ -156,6 +156,12 @@ export class Sound {
   }
 
   /** A chord rising through the key: a lantern relit. */
+  /** A quick rising swell for a close pass: each one in a row sits a step higher. */
+  swell(k: number): void {
+    if (!this.ctx) return;
+    [2, 4, 6, 9].forEach((d, i) => window.setTimeout(() => this.pluck(this.score.note(d + Math.min(k, 4), 5), 0.05 + 0.008 * Math.min(k, 5), "sine", 0.34), i * 55));
+  }
+
   chord(_place: number): void {
     for (let k = 0; k < 6; k++) window.setTimeout(() => this.pluck(this.score.note(k, 2), 0.09, "sine", 3), k * 140);
   }

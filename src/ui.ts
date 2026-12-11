@@ -83,6 +83,7 @@ export class UI {
       <div class="hud hide" id="hud">
         <div class="place"><b id="pname"></b><div class="pips" id="pips"></div><div class="obj" id="obj"></div><div class="quests" id="quests"></div><div class="gigs" id="gigs"></div></div>
         <div class="compass" id="compass"></div>
+        <div class="prox" id="prox"></div>
         <div class="banner" id="banner"><b></b><span></span></div>
         <div class="combo" id="combo"><b></b><i></i></div><div class="tools"><button class="btn ic" id="b-card" title="Capture postcard · P" aria-label="Capture postcard"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M5 16l4.5-4.5 3.5 3.5 2.5-2.5L19 16"/><circle cx="9" cy="8" r="1.2"/></svg></button><button class="btn ic" id="b-cam" title="Camera" aria-label="Camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button><button class="btn ic" id="b-j" title="Journal" aria-label="Journal"><svg viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2z"/><path d="M9 8h6M9 12h6"/></svg></button><button class="btn ic" id="b-snd" title="Sound" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="w" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg></button></div>
         <div class="hull" id="hull"></div>
@@ -102,6 +103,7 @@ export class UI {
       <div class="coins" id="coins"></div>
       <div class="over" id="over"></div>
       <div class="fade" id="fade"></div>
+      <div class="rotate" id="rotate" role="dialog" aria-label="Turn your phone sideways"><p>Turn your phone sideways for the full view.</p><button class="btn" id="rotate-ok">Fly anyway</button></div>
       <div class="title" id="title"><div class="box"><h1>Driftlight</h1><p>Search for the last light.</p><div id="tbtns"></div><small id="tsmall"></small></div></div>`;
     this.cap = $("#cap");
     this.choices = $("#choices");
@@ -116,6 +118,7 @@ export class UI {
     this.gust = $("#gust");
     this.placeName = $("#pname");
     this.title = $("#title");
+    $("#rotate-ok").addEventListener("click", () => $("#rotate").classList.add("gone"));
     this.hud = $("#hud");
     this.fadeEl = $("#fade");
     this.banner = $("#banner");
@@ -168,6 +171,16 @@ export class UI {
 
   /** When the big title has fully gone, so the first world title never appears on top of it. */
   private titleGoneAt = 0;
+
+  private proxEl: HTMLElement | null = null;
+  private proxV = 0;
+  /** A dark edge that rises as something solid closes in. 0 is nothing near, 1 is about to touch. */
+  setProximity(v: number): void {
+    const q = Math.round(v * 40) / 40;
+    if (q === this.proxV) return;
+    this.proxV = q;
+    (this.proxEl ??= $("#prox")).style.opacity = String(q);
+  }
 
   hideTitle(): void {
     // Out in a blink, then the world's own title comes in: two serif headings are never on screen together.
@@ -592,7 +605,7 @@ export class UI {
     } else if (this.jTab === 5 && this.opts) {
       const o = this.opts;
       const tog = (k: string, name: string, text: string, on: boolean): string => `<div class="up"><b>${name}</b><small>${text}</small><button class="btn" data-toggle="${k}" aria-pressed="${on}">${on ? "On" : "Off"}</button></div>`;
-      body = `<div class="jshop"><div class="up"><b>Volume</b><small>Music and effects together.</small><input class="rng" type="range" min="0" max="100" value="${Math.round(o.vol * 100)}" data-range="vol" aria-label="Volume"></div>${tog("low", "Smooth mode", "A lighter picture for phones and older devices: lower resolution, softer edges.", o.low)}${tog("reduce", "Reduce motion", "No camera shake or zoom push, gentler crossings.", o.reduce)}${tog("big", "Large text", "Bigger heads-up display and menus.", o.big)}${tog("assist", "Assist mode", "Guardians take double damage and the Aegis recharges twice as fast.", o.assist)}${tog("haptics", "Vibration", "A small buzz for coins, hits and Guardians on phones.", o.haptics)}</div>`;
+      body = `<div class="jshop"><div class="up"><b>Volume</b><small>Music and effects together.</small><input class="rng" type="range" min="0" max="100" value="${Math.round(o.vol * 100)}" data-range="vol" aria-label="Volume"></div>${tog("low", "Smooth mode", "A lighter picture for phones and older devices: lower resolution, softer edges.", o.low)}${tog("reduce", "Reduce motion", "No camera shake or zoom push, gentler crossings.", o.reduce)}${tog("big", "Large text", "Bigger heads-up display and menus.", o.big)}${tog("assist", "Assist mode", "Guardians take double damage and the Aegis recharges twice as fast.", o.assist)}${tog("haptics", "Vibration", "A small buzz for coins, hits and Guardians on phones.", o.haptics)}${save.lit.slice(0, STILL).every(Boolean) ? tog("zen", "Free flight", "Nothing ends the run. Fly any world, hit nothing, take your time.", o.zen) : '<div class="up"><b>Free flight</b><small>Light every lantern to unlock a mode where nothing ends the run.</small></div>'}</div>`;
     } else {
       body = `<div class="jshop jguide">${CONTROLS.map((c) => `<div class="up"><b>${c.craft}</b><small>${c.keys}</small></div>`).join("")}<div class="up"><b>One hit ends the run</b><small>${DANGERS.join(" · ")}</small></div></div>`;
     }

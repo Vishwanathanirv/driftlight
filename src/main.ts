@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { Craft, Rig, type CamMode, type Input } from "./craft";
+import { Craft, Rig, V_MAX, type CamMode, type Input } from "./craft";
 import { buildForms } from "./forms";
 import { Events, type Ctx } from "./events";
 import { Missions, gigText } from "./missions";
@@ -281,6 +281,10 @@ let alertT = 0;
 let nearD = Infinity;
 let prevNear = Infinity;
 let closeStreak = 0;
+/** A burst of speed and a wider view after a close pass. It fades out by itself. */
+let slip = 0;
+/** A very short hold on the world, for the moment you leave the ground on foot. */
+let holdT = 0;
 let closeTotal = 0;
 
 let save: Save = load();
@@ -802,6 +806,22 @@ const legs: THREE.Group[] = [];
   walkMesh.visible = false;
   scene.add(walkMesh);
 }
+/** Where you will land: a dark disc and a bright ring on the ground directly below, wherever you are in a jump. */
+const landRing = new THREE.Group();
+{
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(1.1, 36), new THREE.MeshBasicMaterial({ color: 0x0b0e14, transparent: true, opacity: 0.45, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+  const ring = new THREE.Mesh(new THREE.RingGeometry(1.0, 1.24, 40), new THREE.MeshBasicMaterial({ color: 0xfff1d0, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  landRing.add(disc, ring);
+  landRing.rotation.x = -Math.PI / 2;
+  landRing.visible = false;
+  scene.add(landRing);
+}
+/** A ring of air that spreads out from where you left the ground. */
+const airRing = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 48), new THREE.MeshBasicMaterial({ color: 0xe9f6ff, transparent: true, opacity: 0, depthWrite: false, toneMapped: false, side: THREE.DoubleSide }));
+airRing.rotation.x = -Math.PI / 2;
+airRing.visible = false;
+scene.add(airRing);
+let airT = 0;
 let wasJump = false;
 function walk(dt: number): void {
   const f = save.invert ? -input.pitch : input.pitch;
@@ -836,6 +856,12 @@ function walk(dt: number): void {
   craft.contact = { skim: true, water: false, ground: walker.y };
   walkMesh.position.set(walker.x, walker.y, walker.z);
   walkMesh.rotation.y = walker.yaw;
+  // The ring stays on the ground. The higher you are, the wider and fainter it gets.
+  const up = Math.max(0, walker.y - floor);
+  landRing.visible = true;
+  landRing.position.set(walker.x, floor + 0.09, walker.z);
+  landRing.scale.setScalar(1 + up * 0.05);
+  ((landRing.children[1] as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = Math.max(0.25, 0.85 - up * 0.04);
   const sw = Math.sin(walker.t * 6) * (v === 0 ? 0 : 0.8);
   legs[0].rotation.x = sw;
   legs[1].rotation.x = -sw;
@@ -870,11 +896,21 @@ function toggleWalk(): void {
     events.cancel();
     trail.length = 0;
     walkMesh.visible = true;
+    landRing.visible = true;
     sound.chirp("happy");
     ui.toast("On foot · V to take off", 2600);
   } else {
     walker.on = false;
     walkMesh.visible = false;
+    landRing.visible = false;
+    // Leaving the ground: a short hold, a ring of air, a burst and a chord that opens up.
+    holdT = 0.035;
+    airRing.position.set(walker.x, walker.y + 0.15, walker.z);
+    airRing.scale.setScalar(1);
+    airRing.visible = true;
+    airT = 0.7;
+    bursts.burst(walker.x, walker.y + 1.2, walker.z, 26, 34, new THREE.Color(0xe9f6ff), 1.8);
+    sound.chord(dominant(weights(walker.x, walker.z, w)));
     craft.reset(walker.x, walker.y + 45, walker.z, walker.yaw);
     settle();
     trail.length = 0;
@@ -954,6 +990,13 @@ const hushed = (): boolean => playing && !jobs.active && (game.talking || ui.spe
 
 function hurt(kind: string, fx = 0, fz = 0): void {
   if (invulnT > 0 || dead || rewinding > 0 || hurtLock > 0 || hushed()) return;
+  // Free flight: a hit is only a nudge. It cannot cost a boon, a shield or the run.
+  if (opts.zen && save.lit.slice(0, STILL).every(Boolean)) {
+    invulnT = 1.2;
+    rig.shake = Math.max(rig.shake, 0.25);
+    sound.hit("warn");
+    return;
+  }
   buzz(45);
   if (mercyT <= 0 || sinceBegin < 45) {
     // A close call: a free hit every 25 seconds, and nothing ends the run in the first 45.
@@ -1686,7 +1729,9 @@ function frameBody(now: number): void {
     gust += PLACES[i].air.gust * w[i];
     if (w[i] > 0.55) fps = PLACES[i].fps;
   }
-  const paused = journalOpen || freeze || dead;
+  const paused = journalOpen || freeze || dead || holdT > 0;
+  if (holdT > 0) holdT -= dt;
+  slip = Math.max(0, slip - dt * 1.3);
   if (playing) {
     const kx = (keys.has("KeyD") || keys.has("ArrowRight") ? 1 : 0) - (keys.has("KeyA") || keys.has("ArrowLeft") ? 1 : 0);
     const ky = ((keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0)) * (save.invert ? -1 : 1);
@@ -1767,7 +1812,12 @@ function frameBody(now: number): void {
         save.shine += closeStreak * comboMult();
         ui.toast(closeStreak > 1 ? `Close call x${closeStreak}` : "Close call", 900);
         sound.chirp("happy");
+        sound.swell(closeStreak);
         buzz(15);
+        // Slipstream: the air you cut through carries you forward for a moment.
+        craft.speed = Math.min(V_MAX, craft.speed * 1.04);
+        slip = Math.min(0.7, 0.42 + 0.05 * closeStreak);
+        bursts.burst(craft.pos.x, craft.pos.y, craft.pos.z, 16, 44, new THREE.Color(0xdff3ff), 1.5);
       }
       prevNear = nearD;
       if (nearD < 230 && alertT <= 0) {
@@ -1933,7 +1983,15 @@ function frameBody(now: number): void {
   updateEcho(dt);
   updateGuardian(dt);
   updateCoins(dt);
-  rig.punch = warp.swirl;
+  if (airT > 0) {
+    airT -= dt;
+    const k = 1 - Math.max(0, airT) / 0.7;
+    airRing.scale.setScalar(1 + k * 26);
+    (airRing.material as THREE.MeshBasicMaterial).opacity = (1 - k) * 0.7;
+    if (airT <= 0) airRing.visible = false;
+  }
+  rig.punch = Math.max(warp.swirl, slip);
+  ui.setProximity(playing && !dead && !walker.on && nearD < 46 ? Math.min(0.55, (46 - nearD) / 46) * ((window as unknown as { ccCalm?: { on: boolean } }).ccCalm?.on ? 0.5 : 1) : 0);
   const gnd = craft.contact.ground;
   const alt = Math.max(0, craft.pos.y - Math.max(gnd, 0));
   shadow.position.set(craft.pos.x, Math.max(gnd, 0) + 0.25, craft.pos.z);

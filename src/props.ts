@@ -145,7 +145,7 @@ const DEFS: Def[] = [
   { place: STILL, parts: [{ geo: cyl(0.5, 0.5, 20, 0, 0.04), motion: "breathe", emissive: 0xffffff, emissiveIntensity: 0.15 }], density: 0.08, size: [14, 40], height: [14, 40], lift: [40, 130], palette: [0xffffff, 0xcfd4dc] },
 ];
 
-function material(p: Part, fps: number): THREE.MeshStandardMaterial {
+function material(p: Part, fps: number, solidCapable = false): THREE.MeshStandardMaterial {
   const m = new THREE.MeshStandardMaterial({
     color: p.color ?? 0xffffff,
     vertexColors: !!p.geo.getAttribute("color"),
@@ -164,14 +164,27 @@ function material(p: Part, fps: number): THREE.MeshStandardMaterial {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = clock.time;
     sh.uniforms.uFps = { value: fps };
+    sh.uniforms.uSolid = { value: solidCapable ? 1 : 0 };
     sh.vertexShader = sh.vertexShader
-      .replace("#include <common>", `#include <common>\nuniform float uTime; uniform float uFps; varying vec3 vWp; float h1(float n){ return fract(sin(n*127.1)*43758.5453); }`)
+      .replace("#include <common>", `#include <common>\nuniform float uTime; uniform float uFps; uniform float uSolid; varying float vSolid; varying vec3 vWp; float h1(float n){ return fract(sin(n*127.1)*43758.5453); }`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = instanceMatrix[3].xyz;\n#else\nvec3 ip = vec3(0.0);\n#endif\nfloat ph = ip.x*0.037+ip.z*0.021; float hh = max(position.y, 0.0);\n${GLSL[kind]}`)
       .replace("#include <project_vertex>", `#include <project_vertex>\n#ifdef USE_INSTANCING\nvWp = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvWp = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif`);
+    // The same size rule the colliders use: tall or wide things are solid and end a run, small ones can be smashed.
+    // Solid ones get a dark rim and a pale top edge, so they stand out against pink-on-pink and pastel worlds.
+    sh.vertexShader = sh.vertexShader.replace(
+      "#include <project_vertex>",
+      "#include <project_vertex>\n#ifdef USE_INSTANCING\nvSolid = uSolid * max(step(30.0, length(instanceMatrix[1].xyz)), step(14.0, length(instanceMatrix[0].xyz)));\n#else\nvSolid = 0.0;\n#endif",
+    );
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vSolid; varying vec3 vWp;")
+      .replace(
+        "#include <fog_fragment>",
+        "{ vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); vec3 vd = normalize(cameraPosition - vWp); if (dot(wn, vd) < 0.0) wn = -wn; float fr = 1.0 - dot(wn, vd); float rim = smoothstep(0.5, 1.0, fr); gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.3, vSolid * rim * 0.9); gl_FragColor.rgb += vSolid * smoothstep(0.82, 0.98, wn.y) * smoothstep(0.2, 0.7, fr) * 0.1; }\n#include <fog_fragment>",
+      );
     if (win) {
       const cols = win.map((c) => { const k = new THREE.Color(c); return `vec3(${k.r.toFixed(3)},${k.g.toFixed(3)},${k.b.toFixed(3)})`; });
       sh.fragmentShader = sh.fragmentShader
-        .replace("#include <common>", `#include <common>\nuniform float uTime; varying vec3 vWp; float wh(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }`)
+        .replace("#include <common>", `#include <common>\nuniform float uTime; float wh(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }`)
         .replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>\n{ vec2 g = vec2((vWp.x+vWp.z)*0.17, vWp.y*0.16); vec2 c = floor(g); vec2 f = fract(g); float on = step(0.58, wh(c)); float pane = step(0.18,f.x)*step(f.x,0.82)*step(0.22,f.y)*step(f.y,0.78); float k = wh(c+7.0); vec3 wc = ${cols.length === 1 ? cols[0] : `k < 0.5 ? ${cols[0]} : ${cols[1 % cols.length]}`}; totalEmissiveRadiance += wc * on * pane * (1.1 + 0.4*sin(uTime*1.7+k*40.0)); }`);
     }
   };
@@ -264,7 +277,7 @@ export class Props {
     });
     for (const def of DEFS) {
       const meshes = def.parts.map((p) => {
-        const m = new THREE.InstancedMesh(p.geo, material(p, PLACES[def.place].fps), CAP);
+        const m = new THREE.InstancedMesh(p.geo, material(p, PLACES[def.place].fps, !def.water && !def.lift && this.solidDef[DEFS.indexOf(def)] === 1), CAP);
         m.frustumCulled = false;
         m.count = 0;
         m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
