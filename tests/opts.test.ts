@@ -16,4 +16,12 @@ describe("options", () => {
     store["driftlight.opts"] = JSON.stringify({ zen: true });
     expect(loadOpts().zen).toBe(true);
   });
+  it("keeps clear shapes off unless saved as a real boolean", () => {
+    expect(defaults().clear).toBe(false);
+    const store: Record<string, string> = { "driftlight.opts": JSON.stringify({ clear: 1 }) };
+    (globalThis as unknown as { localStorage: unknown }).localStorage = { getItem: (k: string) => store[k] ?? null, setItem: () => {} };
+    expect(loadOpts().clear).toBe(false);
+    store["driftlight.opts"] = JSON.stringify({ clear: true });
+    expect(loadOpts().clear).toBe(true);
+  });
 });

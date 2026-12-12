@@ -23,7 +23,7 @@ import { Terrain, makeWater } from "./terrain";
 import { Ambient, Bursts } from "./fx";
 import { PLACES, PLACE_COUNT, SEA, STILL, WORLD_R, dominant, groundHeight, setWorldSeed, weights } from "./places";
 import { Mech, DEST } from "./mech";
-import { Props, clock } from "./props";
+import { Props, clarity, clock } from "./props";
 import { Game, NEED, type Hooks } from "./game";
 import { UI, type Marker } from "./ui";
 import { Sound } from "./audio";
@@ -400,6 +400,8 @@ function applyOpts(): void {
   sound.setVolume(opts.vol);
   rig.reduced = opts.reduce;
   document.body.classList.toggle("big", opts.big);
+  document.body.classList.toggle("clear", opts.clear);
+  clarity.value = opts.clear ? 1 : 0;
   ui.opts = opts;
 }
 /** A short buzz on phones: coins, hits, Guardians. */

@@ -17,6 +17,8 @@ const GLSL: Record<MotionKind, string> = {
 };
 
 export const clock = { time: { value: 0 } };
+/** Clear shapes: 1 draws bold light and dark stripes on everything solid, so it never relies on colour. */
+export const clarity = { value: 0 };
 
 export interface Part {
   geo: THREE.BufferGeometry;
@@ -165,6 +167,7 @@ function material(p: Part, fps: number, solidCapable = false): THREE.MeshStandar
     sh.uniforms.uTime = clock.time;
     sh.uniforms.uFps = { value: fps };
     sh.uniforms.uSolid = { value: solidCapable ? 1 : 0 };
+    sh.uniforms.uClr = clarity;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", `#include <common>\nuniform float uTime; uniform float uFps; uniform float uSolid; varying float vSolid; varying vec3 vWp; float h1(float n){ return fract(sin(n*127.1)*43758.5453); }`)
       .replace("#include <begin_vertex>", `#include <begin_vertex>\n#ifdef USE_INSTANCING\nvec3 ip = instanceMatrix[3].xyz;\n#else\nvec3 ip = vec3(0.0);\n#endif\nfloat ph = ip.x*0.037+ip.z*0.021; float hh = max(position.y, 0.0);\n${GLSL[kind]}`)
@@ -176,7 +179,7 @@ function material(p: Part, fps: number, solidCapable = false): THREE.MeshStandar
       "#include <project_vertex>\n#ifdef USE_INSTANCING\nvSolid = uSolid * max(step(30.0, length(instanceMatrix[1].xyz)), step(14.0, length(instanceMatrix[0].xyz)));\n#else\nvSolid = 0.0;\n#endif",
     );
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying float vSolid; varying vec3 vWp;")
+      .replace("#include <common>", "#include <common>\nvarying float vSolid; varying vec3 vWp; uniform float uClr;")
       .replace(
         "#include <fog_fragment>",
         "{ vec3 wn = normalize(cross(dFdx(vWp), dFdy(vWp))); vec3 vd = normalize(cameraPosition - vWp); if (dot(wn, vd) < 0.0) wn = -wn; float fr = 1.0 - dot(wn, vd); float rim = smoothstep(0.5, 1.0, fr); gl_FragColor.rgb = mix(gl_FragColor.rgb, gl_FragColor.rgb * 0.3, vSolid * rim * 0.9); gl_FragColor.rgb += vSolid * smoothstep(0.82, 0.98, wn.y) * smoothstep(0.2, 0.7, fr) * 0.1; }\n#include <fog_fragment>",

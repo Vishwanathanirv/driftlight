@@ -427,3 +427,6 @@ body.big .journal { zoom: 1.15; }
 .rotate { display: none; position: absolute; inset: 0; z-index: 40; background: rgba(8, 10, 16, 0.9); place-items: center; align-content: center; gap: 18px; text-align: center; padding: 0 28px; pointer-events: auto; }
 .rotate p { margin: 0; font: 400 15px / 1.5 var(--serif); letter-spacing: 0.1em; color: var(--ink); }
 @media (orientation: portrait) and (pointer: coarse) { .rotate:not(.gone) { display: grid; } }
+body.clear .obj, body.clear .quests, body.clear .coins, body.clear .boss { text-shadow: 0 0 2px #000, 0 0 2px #000, 0 0 6px #000; }
+body.clear .pips i { border-width: 2px; }
+body.clear .pips i.on { outline: 2px solid #fff; outline-offset: 1px; }
